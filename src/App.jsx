@@ -5,9 +5,10 @@ import {
   Plus, Trash2, RefreshCw, Sun, Moon, TrendingUp, TrendingDown, Wifi, WifiOff, Wallet, Upload, Target,
   Image as ImageIcon, FileText, LayoutGrid, PieChart as PieIcon,
   User, LogOut, Lock, Bell, ChevronRight, Mail, ShieldCheck, Link2, Cloud, GripVertical,
-  Eye, EyeOff, Compass,
+  Eye, EyeOff, Compass, Newspaper,
 } from "lucide-react";
 import { supabase, supabaseEnabled, normUser, loadCloud, saveCloud } from "./supabase.js";
+import NewsLens, { LENS_COLORS, LENS_LABEL, lensSignal, LensLegend } from "./NewsLens.jsx";
 
 /* ------------------------------------------------------------------ *
  *  MVP CONFIG  (edit these few lines for your launch)                 *
@@ -808,6 +809,7 @@ export default function App() {
   const [hydrated, setHydrated] = useState(false);
 
   const [heatMode, setHeatMode] = useState("change");
+  const [lensFocus, setLensFocus] = useState(null);
   const [capChange, setCapChange] = useState(3);
   const [capReturn, setCapReturn] = useState(25);
   const [showPct, setShowPct] = useState(true);
@@ -1027,10 +1029,14 @@ export default function App() {
 
   /* unified leaves for heatmap + donut (positions + cash) */
   const leaves = useMemo(() => {
-    const arr = activeHoldings.filter((h) => h.ticker).map((h) => ({
-      id: h.id, ticker: h.ticker, name: h.name, sector: h.sector,
-      value: valueOf(h), metric: heatMode === "return" ? returnPct(h) : h.chg,
-    })).filter((x) => x.value > 0);
+    const arr = activeHoldings.filter((h) => h.ticker).map((h) => {
+      const sig = heatMode === "news" ? lensSignal(h.brief) : null;
+      return {
+        id: h.id, ticker: h.ticker, name: h.name, sector: h.sector,
+        value: valueOf(h), metric: heatMode === "news" ? null : heatMode === "return" ? returnPct(h) : h.chg,
+        ...(heatMode === "news" ? { color: sig ? LENS_COLORS[sig] : null, signal: sig } : {}),
+      };
+    }).filter((x) => x.value > 0);
     if (cashValue > 0) arr.push({ id: "__cash", ticker: "CASH", name: "현금", sector: "Cash", value: cashValue, metric: null });
     return arr;
   }, [activeHoldings, valueOf, heatMode, cashValue]);
@@ -1412,12 +1418,20 @@ export default function App() {
         {/* Heatmap — full width */}
         <div id="sec-heatmap" className="sec">
         <Panel th={th} title="Heatmap"
-          titleExtra={<Segmented th={th} value={heatMode} onChange={setHeatMode} options={[["change", "현재가"], ["return", "내 수익률"]]} />}
-          right={<HeatControls th={th} mode={heatMode} cap={capNow} setCap={heatMode === "return" ? setCapReturn : setCapChange} showPct={showPct} setShowPct={setShowPct} labelMode={labelMode} setLabelMode={setLabelMode} />}>
+          titleExtra={<Segmented th={th} value={heatMode} onChange={(m) => { setHeatMode(m); if (m === "news") track("lens_heat_mode"); }} options={[["change", "현재가"], ["return", "내 수익률"], ["news", "뉴스 신호"]]} />}
+          right={heatMode === "news" ? null : <HeatControls th={th} mode={heatMode} cap={capNow} setCap={heatMode === "return" ? setCapReturn : setCapChange} showPct={showPct} setShowPct={setShowPct} labelMode={labelMode} setLabelMode={setLabelMode} />}>
           <Treemap leaves={leaves} th={th} cap={capNow} showPct={showPct} labelMode={labelMode}
-            onTile={(d) => setStockModal({ key: d.sector === "Crypto" ? `${(d.ticker || "").toUpperCase()}-USD` : d.ticker, ticker: d.ticker, name: d.name })} />
-          <HeatLegend th={th} cap={capNow} mode={heatMode} />
+            onTile={(d) => {
+              if (heatMode === "news") { setLensFocus(d.id); track("lens_tile_click", { ticker: d.ticker }); setTimeout(() => document.getElementById(`lens-${d.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); return; }
+              setStockModal({ key: d.sector === "Crypto" ? `${(d.ticker || "").toUpperCase()}-USD` : d.ticker, ticker: d.ticker, name: d.name });
+            }} />
+          {heatMode === "news" ? <LensLegend th={th} /> : <HeatLegend th={th} cap={capNow} mode={heatMode} />}
         </Panel>
+        </div>
+
+        {/* News lens (Needle 통합) */}
+        <div id="sec-news" className="sec">
+          <NewsLens th={th} holdings={activeHoldings} onUpdate={updateHolding} focusId={lensFocus} setFocusId={setLensFocus} track={track} submitFeedback={submitFeedback} Panel={Panel} />
         </div>
 
         {/* My portfolio */}
@@ -1599,7 +1613,7 @@ function Treemap({ leaves, th, cap, showPct, labelMode, onTile }) {
       ))}
       {root.leaves().map((leaf) => {
         const bw = leaf.x1 - leaf.x0, bh = leaf.y1 - leaf.y0, area = bw * bh;
-        const color = heatColor(leaf.data.metric, th, cap);
+        const color = leaf.data.color || heatColor(leaf.data.metric, th, cap);
         const dark = d3.hcl(color).l < 60;
         const tc = dark ? "#fff" : "#0b1015";
         const tk = leaf.data.ticker || "";
@@ -1617,7 +1631,7 @@ function Treemap({ leaves, th, cap, showPct, labelMode, onTile }) {
         const showLabel = bw >= 22 && bh >= 16 && area > 360;
         const showPctHere = showPct && leaf.data.metric != null && bw >= 50 && bh >= 38 && area > 2600;
         return (
-          <div key={leaf.data.id} className="ph-tile" title={`${leaf.data.name || leaf.data.ticker}  ${leaf.data.metric != null ? (leaf.data.metric >= 0 ? "+" : "") + fmt(leaf.data.metric) + "%" : ""} · 클릭하면 차트`}
+          <div key={leaf.data.id} className="ph-tile" title={leaf.data.signal !== undefined ? `${leaf.data.name || leaf.data.ticker} · ${leaf.data.signal ? LENS_LABEL[leaf.data.signal] : "뉴스 점검 전"} · 클릭하면 뉴스 렌즈` : `${leaf.data.name || leaf.data.ticker}  ${leaf.data.metric != null ? (leaf.data.metric >= 0 ? "+" : "") + fmt(leaf.data.metric) + "%" : ""} · 클릭하면 차트`}
             onClick={() => { if (onTile && leaf.data.id !== "__cash") onTile(leaf.data); }}
             style={{ position: "absolute", left: leaf.x0, top: leaf.y0, width: bw, height: bh, background: color, borderRadius: 4, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", overflow: "hidden", color: tc, padding: 2, cursor: leaf.data.id === "__cash" ? "default" : "pointer" }}>
             {showLabel && <div style={{ fontWeight: 700, fontSize: fs, lineHeight: 1.05, textAlign: "center", padding: "0 3px", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", whiteSpace: "nowrap" }}>{finalLabel}</div>}
@@ -2330,6 +2344,7 @@ const tabBtn = (th, on) => ({ display: "flex", alignItems: "center", gap: 6, pad
  * ------------------------------------------------------------------ */
 const NAV = [
   ["sec-heatmap", "히트맵"],
+  ["sec-news", "뉴스 렌즈"],
   ["sec-portfolio", "포트폴리오"],
   ["sec-allocation", "섹터·현금"],
   ["sec-goal", "목표·벤치마크"],
@@ -2356,7 +2371,7 @@ function TopNav({ th, onHelp }) {
 
 /* Fixed bottom tab bar — mobile only (≤640px, toggled via CSS). Quick access to the four
    core sections, with a scroll-spy active state highlighted in Coinbase blue. */
-const MOBILE_TABS = [["sec-heatmap", "히트맵", LayoutGrid], ["sec-portfolio", "포트폴리오", Wallet], ["sec-allocation", "섹터", PieIcon], ["sec-goal", "목표", Target]];
+const MOBILE_TABS = [["sec-heatmap", "히트맵", LayoutGrid], ["sec-news", "뉴스", Newspaper], ["sec-portfolio", "포트폴리오", Wallet], ["sec-allocation", "섹터", PieIcon], ["sec-goal", "목표", Target]];
 function MobileTabBar({ th }) {
   const [active, setActive] = useState("sec-heatmap");
   const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
@@ -2698,7 +2713,7 @@ function WelcomeBanner({ th, onSample, onAdd, onClose }) {
  *  FOOTER (Polymarket-style link columns + legal)                     *
  * ------------------------------------------------------------------ */
 const FOOTER_NAV = [
-  ["둘러보기", [["sec-heatmap", "히트맵"], ["sec-portfolio", "포트폴리오"], ["sec-allocation", "섹터·현금"], ["sec-goal", "목표·벤치마크"]]],
+  ["둘러보기", [["sec-heatmap", "히트맵"], ["sec-news", "뉴스 렌즈"], ["sec-portfolio", "포트폴리오"], ["sec-allocation", "섹터·현금"], ["sec-goal", "목표·벤치마크"]]],
   ["더 보기", [["sec-trend", "자산 추이"], ["sec-ideas", "투자 아이디어"], ["sec-whales", "부자들의 포트폴리오"]]],
 ];
 function LegalContent({ th }) {
