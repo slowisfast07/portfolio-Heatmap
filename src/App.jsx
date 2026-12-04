@@ -8,7 +8,7 @@ import {
   Eye, EyeOff, Compass, Newspaper,
 } from "lucide-react";
 import { supabase, supabaseEnabled, normUser, loadCloud, saveCloud } from "./supabase.js";
-import NewsLens, { LENS_COLORS, LENS_LABEL, lensSignal, LensLegend } from "./NewsLens.jsx";
+import NewsLens, { LENS_COLORS, LENS_LABEL, lensSignal, LensLegend, demoBriefFor } from "./NewsLens.jsx";
 
 /* ------------------------------------------------------------------ *
  *  MVP CONFIG  (edit these few lines for your launch)                 *
@@ -1084,6 +1084,29 @@ export default function App() {
     setShowWelcome(false); setWelcomeDismissed(true);
     track("load_sample");
   }, [holdings, cash, advanced]);
+
+  /* 커뮤니티 링크 ?demo=lens → 예시 포트폴리오 + 뉴스 신호 히트맵 + 엔비디아 브리핑을 바로 보여줌 */
+  const lensDemoDone = useRef(false);
+  useEffect(() => {
+    if (!hydrated || lensDemoDone.current) return;
+    let want = false;
+    try { want = new URLSearchParams(window.location.search).get("demo") === "lens"; } catch { /* ignore */ }
+    if (!want) return;
+    lensDemoDone.current = true;
+    setPreBackup((prev) => prev || { holdings, cash, advanced });
+    const hs = [...SAMPLE_HOLDINGS, { type: "us", ticker: "IREN", name: "IREN", sector: "AI 데이터센터", qty: 120, avgCost: 21, price: 16.6, chg: 11.8, cur: "USD", buyDate: "2025-08-01" }].map((h) => {
+      const base = { id: uid(), live: true, ...h };
+      const brief = demoBriefFor(base);
+      return brief ? { ...base, brief, thesis: brief.thesis } : base;
+    });
+    setHoldings(hs);
+    setCash([{ id: uid(), label: "달러 예수금", cur: "USD", amount: 4000 }, { id: uid(), label: "원화 예수금", cur: "KRW", amount: 6000000 }]);
+    setPreviewMode(true); setShowWelcome(false); setWelcomeDismissed(true);
+    setHeatMode("news");
+    const nv = hs.find((h) => h.ticker === "NVDA");
+    if (nv) setLensFocus(nv.id);
+    track("lens_demo_open");
+  }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exitPreview = useCallback(() => {
     if (preBackup) { setHoldings(preBackup.holdings); setCash(preBackup.cash); setAdvanced(!!preBackup.advanced); }

@@ -35,13 +35,23 @@ const gnews = (q) => `https://news.google.com/search?q=${encodeURIComponent(q)}&
 
 async function callClaude(body, signal) {
   const r = await fetch("/api/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!r.ok) throw new Error(r.status === 429 ? "limit" : "llm");
+  if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(r.status === 429 ? "limit" : t.includes("ANTHROPIC_API_KEY") ? "nokey" : "llm"); }
   return r.json();
 }
 
 function parseJSON(data) {
   const text = (data.content || []).filter((x) => x.type === "text").map((x) => x.text).join("").replace(/```json|```/g, "").trim();
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+}
+
+export function demoBriefFor(h) {
+  const key = demoKey(h);
+  if (!key) return null;
+  const d = LENS_DEMO[key];
+  return {
+      demo: true, ts: Date.now(), thesis: d.thesis, consensus: d.consensus, consensus_points: d.consensus_points,
+      news: d.news.map((n) => ({ ...n, url: gnews(n.headline) })), sell_alerts: d.sell_alerts, watch_items: d.watch_items,
+  };
 }
 
 export async function runBriefing(h) {
@@ -131,7 +141,7 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
       if (brief.demo && !(h.thesis || "").trim() && brief.thesis) patch.thesis = brief.thesis;
       onUpdate(h.id, patch);
     }
-    catch (e) { setErr(e.message === "limit" ? "오늘 사용 한도에 도달했어요. 내일 다시 시도해 주세요." : "브리핑을 가져오지 못했어요. 잠시 후 다시 시도해 주세요."); }
+    catch (e) { track("lens_brief_fail", { reason: e.message }); setErr(e.message === "nokey" ? "지금은 무료 베타라 실시간 분석이 잠시 닫혀 있어요. NVDA·IREN 예시로 먼저 체험해 보시고, 아래에서 사전예약하시면 열리는 대로 알려드릴게요." : e.message === "limit" ? "오늘 사용 한도에 도달했어요. 내일 다시 시도해 주세요." : "브리핑을 가져오지 못했어요. 잠시 후 다시 시도해 주세요."); }
     finally { setBusy(false); }
   };
   return (
