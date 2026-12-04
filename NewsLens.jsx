@@ -1,5 +1,8 @@
 import React, { useState, useMemo } from "react";
-import LENS_DEMO from "./lensDemo.json";
+import LENS_DEMO_KO from "./lensDemo.json";
+import LENS_DEMO_EN from "./lensDemo.en.json";
+import { isEN } from "./i18n.js";
+const LENS_DEMO = isEN() ? LENS_DEMO_EN : LENS_DEMO_KO;
 
 /* ------------------------------------------------------------------ *
  *  NEWS LENS — Needle(뉴스 노이즈 필터)를 히트맵에 통합한 기능          *
@@ -31,7 +34,7 @@ function demoKey(h) {
   return null;
 }
 
-const gnews = (q) => `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
+const gnews = (q) => isEN() ? `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en` : `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
 
 async function callClaude(body, signal) {
   const r = await fetch("/api/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
