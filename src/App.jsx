@@ -1033,8 +1033,9 @@ export default function App() {
       const sig = heatMode === "news" ? lensSignal(h.brief) : null;
       return {
         id: h.id, ticker: h.ticker, name: h.name, sector: h.sector,
-        value: valueOf(h), metric: heatMode === "news" ? null : heatMode === "return" ? returnPct(h) : h.chg,
-        ...(heatMode === "news" ? { color: sig ? LENS_COLORS[sig] : null, signal: sig } : {}),
+        value: valueOf(h), metric: heatMode === "news" ? (sig ? null : h.chg) : heatMode === "return" ? returnPct(h) : h.chg,
+        // 뉴스 신호 모드: 점검한 종목은 신호 색, 아직 점검 전인 종목은 오늘 등락률 색을 흐리게
+        ...(heatMode === "news" ? { color: sig ? LENS_COLORS[sig] : null, signal: sig, dim: !sig } : {}),
       };
     }).filter((x) => x.value > 0);
     if (cashValue > 0) arr.push({ id: "__cash", ticker: "CASH", name: "현금", sector: "Cash", value: cashValue, metric: null });
@@ -1106,6 +1107,8 @@ export default function App() {
     const nv = hs.find((h) => h.ticker === "NVDA");
     if (nv) setLensFocus(nv.id);
     track("lens_demo_open");
+    // 링크로 들어온 사람이 요약 카드 대신 바로 '뉴스 신호 히트맵'을 보도록 스크롤
+    setTimeout(() => { try { document.getElementById("sec-heatmap")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 700);
   }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const exitPreview = useCallback(() => {
@@ -1636,7 +1639,8 @@ function Treemap({ leaves, th, cap, showPct, labelMode, onTile }) {
       ))}
       {root.leaves().map((leaf) => {
         const bw = leaf.x1 - leaf.x0, bh = leaf.y1 - leaf.y0, area = bw * bh;
-        const color = leaf.data.color || heatColor(leaf.data.metric, th, cap);
+        const baseColor = leaf.data.color || heatColor(leaf.data.metric, th, cap);
+        const color = leaf.data.dim ? d3.interpolateRgb(baseColor, th.band)(0.38) : baseColor;
         const dark = d3.hcl(color).l < 60;
         const tc = dark ? "#fff" : "#0b1015";
         const tk = leaf.data.ticker || "";
@@ -1656,9 +1660,10 @@ function Treemap({ leaves, th, cap, showPct, labelMode, onTile }) {
         return (
           <div key={leaf.data.id} className="ph-tile" title={leaf.data.signal !== undefined ? `${leaf.data.name || leaf.data.ticker} · ${leaf.data.signal ? LENS_LABEL[leaf.data.signal] : "뉴스 점검 전"} · 클릭하면 뉴스 렌즈` : `${leaf.data.name || leaf.data.ticker}  ${leaf.data.metric != null ? (leaf.data.metric >= 0 ? "+" : "") + fmt(leaf.data.metric) + "%" : ""} · 클릭하면 차트`}
             onClick={() => { if (onTile && leaf.data.id !== "__cash") onTile(leaf.data); }}
-            style={{ position: "absolute", left: leaf.x0, top: leaf.y0, width: bw, height: bh, background: color, borderRadius: 4, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", overflow: "hidden", color: tc, padding: 2, cursor: leaf.data.id === "__cash" ? "default" : "pointer" }}>
+            style={{ position: "absolute", left: leaf.x0, top: leaf.y0, width: bw, height: bh, background: color, borderRadius: 4, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", overflow: "hidden", color: tc, padding: 2, cursor: leaf.data.id === "__cash" ? "default" : "pointer", boxShadow: leaf.data.signal ? "inset 0 0 0 2px rgba(255,255,255,0.9)" : "none", zIndex: leaf.data.signal ? 1 : 0 }}>
             {showLabel && <div style={{ fontWeight: 700, fontSize: fs, lineHeight: 1.05, textAlign: "center", padding: "0 3px", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%", whiteSpace: "nowrap" }}>{finalLabel}</div>}
             {showPctHere && <div className="num" style={{ fontSize: Math.max(8, fs * 0.6), opacity: 0.95 }}>{leaf.data.metric >= 0 ? "+" : ""}{fmt(leaf.data.metric)}%</div>}
+            {leaf.data.signal && bw >= 54 && bh >= 40 && <div style={{ marginTop: 3, fontSize: Math.max(8.5, Math.min(12, fs * 0.5)), fontWeight: 700, background: "rgba(0,0,0,0.22)", padding: "1px 6px", borderRadius: 3, whiteSpace: "nowrap" }}>{LENS_LABEL[leaf.data.signal]}</div>}
           </div>
         );
       })}

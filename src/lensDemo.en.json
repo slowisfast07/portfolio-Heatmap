@@ -1,0 +1,84 @@
+{
+ "NVDA": {
+  "thesis": "Near-monopoly on the GPU bottleneck + the CUDA software moat. Huge YoY/QoQ growth and Jensen's pitching and sales ability. The only company with a foot in almost every part of the AI story. As AI agents grow, the CPU:GPU ratio should rise, and Vera Rubin's CPU is built for agents, so it could benefit.",
+  "consensus": "Structural growth in AI accelerated computing plus the CUDA ecosystem moat. Pricing power from being the de facto standard for data center GPUs is the core.",
+  "consensus_points": [
+   "Long-term growth in AI data center capex",
+   "High switching costs from CUDA and ecosystem lock-in",
+   "Full-stack position across every area of AI",
+   "Upside from a rising CPU:GPU ratio in the AI agent era (Vera Rubin)"
+  ],
+  "news": [
+   {
+    "impact": "ok",
+    "source": "Example",
+    "headline": "NVIDIA dips on worries about next-gen GPU supply shortages",
+    "why": "A shortage is short-term volatility, but it shows demand is beating supply. That actually strengthens the long-term demand thesis."
+   },
+   {
+    "impact": "noise",
+    "source": "Example",
+    "headline": "NVIDIA CEO to give keynote at an industry conference next week",
+    "why": "A scheduled event with nothing to do with fundamentals. Short-term noise."
+   },
+   {
+    "impact": "risk",
+    "source": "Example",
+    "headline": "Major cloud customer announces more of its own in-house AI chips",
+    "why": "Hyperscalers moving to their own silicon directly threatens the core reason you own it: data center GPU demand and pricing power."
+   }
+  ],
+  "sell_alerts": [
+   "A concrete announcement that major hyperscalers are moving meaningful volume to their own chips",
+   "Repeated signs that CUDA alternatives (open standards etc.) are taking real demand",
+   "Data center revenue growth badly missing expectations two quarters in a row"
+  ],
+  "watch_items": [
+   "Quarterly data center revenue growth and next-quarter guidance",
+   "How fast key customers adopt their own custom silicon",
+   "Vera Rubin launch and adoption of CPUs for AI agents",
+   "Alternative ecosystems that threaten the CUDA moat"
+  ]
+ },
+ "IREN": {
+  "thesis": "About 5.8GW of secured power + the execution it showed as a bitcoin miner (hitting 5.0EH early, etc.). Vertically integrated down to land and power permits. A turnaround stock in transition, so the upside is big.",
+  "consensus": "Converting bitcoin mining infrastructure into AI/HPC data centers. About 5.8GW of secured power, vertical integration of land and permits, proven execution from the mining days, and turnaround upside are the core value.",
+  "consensus_points": [
+   "About 5.8GW of secured power",
+   "Vertically integrated down to land and power permits",
+   "Execution proven in the mining days (5.0EH reached early, etc.)",
+   "Turnaround upside from mining → AI/HPC"
+  ],
+  "news": [
+   {
+    "impact": "ok",
+    "source": "Example",
+    "headline": "Miners slide as bitcoin drops… IREN falls too",
+    "why": "Short-term crypto swings have nothing to do with the AI/HPC conversion story. The long-term thesis is unchanged."
+   },
+   {
+    "impact": "amb",
+    "source": "Example",
+    "headline": "Report says talks on a new power purchase agreement (PPA) are delayed",
+    "why": "Power is the key asset, so it's worth watching. Mixed until it's confirmed."
+   },
+   {
+    "impact": "risk",
+    "source": "Example",
+    "headline": "Possible delay flagged for Horizon data center delivery",
+    "why": "A delay in the Horizon capacity build directly hurts the core thesis: how fast the AI conversion happens."
+   }
+  ],
+  "sell_alerts": [
+   "Horizon 1-4 delivery confirmed to slip meaningfully past Q3 2026",
+   "A key power contract falls through or its price gets much worse",
+   "Repeated utilization or schedule misses break trust in its proven execution"
+  ],
+  "watch_items": [
+   "Whether Horizon 1-4 ships within Q3 2026 without delay",
+   "Actual utilization and power price (PPA) of the ~5.8GW",
+   "Share of revenue from AI/HPC",
+   "Whether it keeps its past execution speed"
+  ]
+ }
+}

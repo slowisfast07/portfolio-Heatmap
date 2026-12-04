@@ -4,6 +4,7 @@ import { inject } from "@vercel/analytics";
 import posthog from "posthog-js";
 import App from "./App.jsx";
 import "./index.css";
+import { initI18n } from "./i18n.js";
 
 // Vercel Web Analytics — pageviews (custom events need Pro, so PostHog below handles events/funnels/retention).
 inject();
@@ -22,6 +23,8 @@ if (PH_KEY) {
   });
   if (typeof window !== "undefined") window.posthog = posthog; // so track() in App.jsx can forward events
 }
+
+initI18n();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
