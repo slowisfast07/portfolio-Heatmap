@@ -73,6 +73,17 @@ const DICT = {
   "브리핑을 가져오지 못했어요. 잠시 후 다시 시도해 주세요.": "Couldn't load the briefing. Please try again.",
   "종목을 추가하면 종목별로 뉴스를 점검할 수 있어요.": "Add holdings to check news for each one.",
   "접기": "Collapse",
+  "첫 달 무료": "First month free",
+  "엔비디아처럼, 내 종목도 판독받기": "Get your own stocks checked like NVDA",
+  "보유 종목과 이메일을 남겨 주시면 다음 날 아침, 내 종목 뉴스 중 무엇이 진짜 악재인지 판독해 보내드려요. 첫 달 무료, 이후 월 9,900원 예정.":
+    "Leave your tickers and email, and the next morning you'll get which of your stocks' news actually breaks your thesis. First month free, then about $7/month.",
+  "내 종목 판독받기": "Check my stocks",
+  "판독 결과 발송과 출시 알림을 위한 이메일·종목 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.":
+    "I agree to share my email and tickers to receive the check and launch updates. No payment now; you'll be asked separately before anything paid.",
+  "접수됐어요. 다음 날 아침까지 내 종목 첫 판독을 이메일로 보내드릴게요.": "Got it. Your first check will arrive by email by tomorrow morning.",
+  "판독받을 종목 (예: TSLA, 삼성전자, 비트코인)": "Tickers to check (e.g. TSLA, AAPL, BTC)",
+  "지금은 무료 베타라 실시간 분석이 잠시 닫혀 있어요. NVDA·IREN 예시로 먼저 체험해 보시고, 아래 '내 종목 판독받기'에 종목과 이메일을 남겨 주시면 다음 날 아침 판독을 보내드릴게요.":
+    "Live analysis is closed during the free beta. Try the NVDA and IREN examples, and leave your tickers and email in 'Check my stocks' below to get a check the next morning.",
   // portfolio
   "내 포트폴리오": "My portfolio", "티커만 넣으면 이름·섹터 자동 분류": "Type a ticker, name and sector fill in automatically",
   "심화": "Advanced", "✓ 심화": "✓ Advanced", "가져오기": "Import", "종목 추가": "Add holding", "▴ 접기": "▴ Collapse", "▾ 펼치기": "▾ Expand",
@@ -106,6 +117,8 @@ const RULES = [
   [/^(.+) · 뉴스 점검 전 · 클릭하면 뉴스 렌즈$/, (m) => `${m[1]} · Not checked · click for News Lens`],
   [/^\(한국시간 (.+)\)$/, (m) => `(KST ${m[1]})`],
   [/^(\d+)개$/, (m) => `${m[1]}`],
+  [/^(\d+)분 전$/, (m) => `${m[1]}m ago`], [/^(\d+)시간 전$/, (m) => `${m[1]}h ago`], [/^(\d+)일 전$/, (m) => `${m[1]}d ago`],
+  [/^산 이유: (.+)$/, (m) => `Thesis: ${m[1]}`],
   [/^(.*)(오전|오후) (\d+:\d+(?::\d+)?)$/, (m) => `${m[1]}${m[3]} ${m[2] === "오후" ? "PM" : "AM"}`],
   [/^한국시간 (.+)$/, (m) => `KST ${m[1]}`],
   [/^평가액 \((.+)\)$/, (m) => `Value (${m[1]})`],
@@ -143,7 +156,7 @@ function toggle(en) {
   const b = document.createElement("button");
   b.textContent = en ? "한국어" : "EN";
   b.setAttribute("aria-label", en ? "한국어로 보기" : "View in English");
-  Object.assign(b.style, { position: "fixed", left: "12px", bottom: "76px", zIndex: 9999, padding: "6px 11px", borderRadius: "999px",
+  Object.assign(b.style, { position: "fixed", left: "12px", bottom: "150px", zIndex: 9999, padding: "6px 11px", borderRadius: "999px",
     border: "1px solid rgba(127,127,127,.35)", background: "rgba(20,22,26,.85)", color: "#fff", fontSize: "12px", fontWeight: 700, cursor: "pointer" });
   b.onclick = () => {
     const u = new URL(window.location.href); u.searchParams.set("lang", en ? "ko" : "en");
@@ -168,3 +181,61 @@ export function initI18n() {
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 }
+
+Object.assign(DICT, {
+  "베타 · 지금 남기면 첫 한 달 무료": "Beta · first month free if you join now",
+  "이런 분석, 내 종목으로 매일 받아보고 싶다면": "Want this for your own stocks, every day?",
+  "지금은 베타예요. 이메일을 남겨 주시면 정식 버전이 나왔을 때 가장 먼저 쓰실 수 있게 해드려요. 지금 남기시면 첫 한 달 무료, 이후 월 9,900원 예정이에요.":
+    "It's a beta for now. Leave your email and you'll be first in when the full version launches. Join now for a free first month, then about $7/month.",
+  "관심 종목 (선택, 예: TSLA, 삼성전자)": "Your tickers (optional, e.g. TSLA, AAPL)",
+  "먼저 써보기": "Get early access",
+  "왜 샀는지 한두 줄로 적어 주세요. 모르겠으면 Tab 키나 오른쪽 버튼으로 시장의 일반적인 근거를 채운 뒤 내 말로 고쳐 보세요.": "Write one or two lines on why you own it. Not sure? Press Tab or the button to fill in the usual market thesis, then make it your own.",
+  "↹ 추천 근거로 채우기": "↹ Fill suggested thesis",
+  "이 분석, 내 종목으로 매일 받아보기": "Get this for your own stocks, daily",
+  "· 지금 남기면 첫 한 달 무료": "· first month free if you join now",
+  "출시 알림과 베타 안내를 위한 이메일·종목 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.":
+    "I agree to share my email and tickers for launch and beta updates. No payment now; you'll be asked separately before anything paid.",
+  "등록됐어요. 정식 출시되면 가장 먼저 쓰실 수 있게 알려드릴게요. 첫 한 달은 무료예요.": "You're in. You'll be first to know when it launches, with your first month free.",
+  "지금은 무료 베타라 실시간 분석이 잠시 닫혀 있어요. NVDA·IREN 예시로 먼저 체험해 보시고, 위 칸에 이메일을 남겨 주시면 정식 버전을 가장 먼저 쓰실 수 있게 알려드릴게요.":
+    "Live analysis is closed during the free beta. Try the NVDA and IREN examples, and leave your email above to be first in when the full version launches.",
+});
+
+Object.assign(DICT, {
+  "의견": "Feedback", "뉴스 판독 요청": "Check a news link",
+  "궁금한 뉴스 링크를 넣으면, 그 종목에 단기·장기 어떤 영향인지 판독 리포트를 남겨드려요": "Paste a news link and get a report on its short- and long-term impact on the stock",
+  "뉴스 링크 (https://...)": "News link (https://...)", "종목 (예: NVDA, 삼성전자)": "Ticker (e.g. NVDA)", "내가 이 종목을 산 이유 (선택)": "Why you own it (optional)",
+  "판독 요청하기": "Request a check", "판독 아카이브": "Check archive", "판독 대기 중": "Pending",
+  "요청과 결과는 아래 아카이브에 공개돼요. 이메일 같은 개인정보는 적지 마세요.": "Requests and results are public below. Please don't include personal info.",
+  "접수됐어요. 베타 기간에는 사람이 함께 검토해서 보통 하루 안에 결과가 아래에 올라와요.": "Got it. During the beta a human reviews it too, so results usually appear below within a day.",
+  "아직 요청이 없어요. 첫 번째로 판독을 맡겨 보세요.": "No requests yet. Be the first.",
+  "이 판독기, 솔직하게 평가해 주세요": "Be honest: what do you think of this?",
+  "남긴 의견은 모두에게 공개돼요. 아직 만드는 중이라 쓴소리가 제일 도움이 돼요": "Feedback is public. It's still being built, so criticism helps most",
+  "월 9,900원이라면?": "Would you pay ~$7/month?", "월 9,900원이면 쓸래요": "Yes, I'd pay", "가격에 따라 고민": "Depends on price", "돈 내고는 안 써요": "Wouldn't pay",
+  "닉네임 (선택)": "Nickname (optional)", "의견 남기기": "Post", "올리는 중…": "Posting…", "고마워요! 아래에 올라갔어요.": "Thanks! It's posted below.",
+  "아직 의견이 없어요. 첫 의견을 남겨 주세요.": "No feedback yet. Be the first.", "익명": "Anonymous", "방금": "just now",
+  "노이즈": "Noise", "단기 호재": "Short-term good", "장기 호재": "Long-term good",
+});
+
+Object.assign(DICT, {
+  "판독 기준: 4가지 질문": "How we judge: 4 questions",
+  "내 산 이유를 건드리나": "Does it touch why I bought?",
+  "적어 둔 투자 근거 중 어느 것과도 관련이 없으면 → 노이즈": "If it touches none of your written reasons → noise",
+  "숫자가 바뀌나": "Does it change the numbers?",
+  "매출·이익·점유율·현금 같은 펀더멘털에 닿는 경로가 있나. 주가·분위기만 흔들면 → 단기": "Is there a path to revenue, profit, share or cash? If it only moves price or mood → short-term",
+  "오래 가나": "Will it last?",
+  "한 분기로 끝나는 일회성인가, 1년 이상 가는 구조 변화(계약·규제·기술·경쟁자)인가 → 단기 / 장기": "One-off for a quarter, or a structural change lasting a year+ (contracts, regulation, tech, competitors) → short / long-term",
+  "근거를 강화하나 약화하나": "Does it strengthen or weaken the thesis?",
+  "투자 근거를 받쳐 주면 호재, 무너뜨리면 악재. 양쪽 증거가 섞이면 → 혼조·관찰": "Supports it → good news. Breaks it → bad news. Evidence both ways → mixed, watch",
+  "객관성을 지키는 방법": "How we stay objective",
+  "모든 뉴스에 같은 4가지 질문을 같은 순서로 적용해요": "Every story gets the same 4 questions in the same order",
+  "판정마다 근거가 된 문장과, 건드린 '산 이유'를 함께 적어요": "Each verdict cites the sentence it rests on and which reason it touches",
+  "사실(기사 내용)과 해석(판독)을 나눠서 보여 줘요": "Facts (what the article says) and interpretation are shown separately",
+  "같은 뉴스를 두 번 판독해 결과가 다르면 '혼조·관찰'로 내려요": "Each story is judged twice; if the two disagree, it's marked mixed / watch",
+  "판독 30일·90일 뒤 실적과 주가로 맞았는지 채점해 공개할 예정이에요": "We plan to score every verdict at 30 and 90 days against results and price, in public",
+  "ChatGPT에 붙여 넣는 것과 다른 점": "Why not just paste it into ChatGPT?",
+  "기억": "Memory", "먼저 찾아옴": "Comes to you", "성적표": "Track record", "같은 기준": "Same rules",
+  "산 이유를 한 번 적어 두면 매번 다시 설명할 필요가 없어요": "Write your reasons once; no re-explaining every time",
+  "물어보기 전에 매일 아침 내 종목 뉴스를 판독해 보내요": "Every morning, your stocks' news is judged and sent before you ask",
+  "지난 판독이 맞았는지 기록해요. 일반 챗봇은 자기 답을 채점하지 않아요": "Past verdicts are scored. A chatbot never grades its own answers",
+  "질문을 어떻게 하든 같은 4단계 기준으로 판정해요": "Same 4-step rules no matter how you phrase the question",
+});

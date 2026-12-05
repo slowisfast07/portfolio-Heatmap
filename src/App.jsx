@@ -5,8 +5,9 @@ import {
   Plus, Trash2, RefreshCw, Sun, Moon, TrendingUp, TrendingDown, Wifi, WifiOff, Wallet, Upload, Target,
   Image as ImageIcon, FileText, LayoutGrid, PieChart as PieIcon,
   User, LogOut, Lock, Bell, ChevronRight, Mail, ShieldCheck, Link2, Cloud, GripVertical,
-  Eye, EyeOff, Compass, Newspaper,
+  Eye, EyeOff, Compass, Newspaper, MessageSquare,
 } from "lucide-react";
+import { NewsCheck, Comments } from "./Community.jsx";
 import { supabase, supabaseEnabled, normUser, loadCloud, saveCloud } from "./supabase.js";
 import NewsLens, { LENS_COLORS, LENS_LABEL, lensSignal, LensLegend, demoBriefFor } from "./NewsLens.jsx";
 
@@ -1448,7 +1449,7 @@ export default function App() {
           right={heatMode === "news" ? null : <HeatControls th={th} mode={heatMode} cap={capNow} setCap={heatMode === "return" ? setCapReturn : setCapChange} showPct={showPct} setShowPct={setShowPct} labelMode={labelMode} setLabelMode={setLabelMode} />}>
           <Treemap leaves={leaves} th={th} cap={capNow} showPct={showPct} labelMode={labelMode}
             onTile={(d) => {
-              if (heatMode === "news") { setLensFocus(d.id); track("lens_tile_click", { ticker: d.ticker }); setTimeout(() => document.getElementById(`lens-${d.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); return; }
+              if (heatMode === "news") { setLensFocus(d.id); track("lens_tile_click", { ticker: d.ticker }); setTimeout(() => document.getElementById(`lens-${d.id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); return; }
               setStockModal({ key: d.sector === "Crypto" ? `${(d.ticker || "").toUpperCase()}-USD` : d.ticker, ticker: d.ticker, name: d.name });
             }} />
           {heatMode === "news" ? <LensLegend th={th} /> : <HeatLegend th={th} cap={capNow} mode={heatMode} />}
@@ -1458,6 +1459,12 @@ export default function App() {
         {/* News lens (Needle 통합) */}
         <div id="sec-news" className="sec">
           <NewsLens th={th} holdings={activeHoldings} onUpdate={updateHolding} focusId={lensFocus} setFocusId={setLensFocus} track={track} submitFeedback={submitFeedback} Panel={Panel} />
+        </div>
+        <div id="sec-voice" className="sec">
+          <Comments th={th} track={track} Panel={Panel} />
+        </div>
+        <div id="sec-check" className="sec">
+          <NewsCheck th={th} track={track} Panel={Panel} />
         </div>
 
         {/* My portfolio */}
@@ -2373,6 +2380,8 @@ const tabBtn = (th, on) => ({ display: "flex", alignItems: "center", gap: 6, pad
 const NAV = [
   ["sec-heatmap", "히트맵"],
   ["sec-news", "뉴스 렌즈"],
+  ["sec-voice", "의견"],
+  ["sec-check", "뉴스 판독 요청"],
   ["sec-portfolio", "포트폴리오"],
   ["sec-allocation", "섹터·현금"],
   ["sec-goal", "목표·벤치마크"],
@@ -2399,7 +2408,7 @@ function TopNav({ th, onHelp }) {
 
 /* Fixed bottom tab bar — mobile only (≤640px, toggled via CSS). Quick access to the four
    core sections, with a scroll-spy active state highlighted in Coinbase blue. */
-const MOBILE_TABS = [["sec-heatmap", "히트맵", LayoutGrid], ["sec-news", "뉴스", Newspaper], ["sec-portfolio", "포트폴리오", Wallet], ["sec-allocation", "섹터", PieIcon], ["sec-goal", "목표", Target]];
+const MOBILE_TABS = [["sec-heatmap", "히트맵", LayoutGrid], ["sec-news", "뉴스", Newspaper], ["sec-portfolio", "포트폴리오", Wallet], ["sec-voice", "의견", MessageSquare], ["sec-goal", "목표", Target]];
 function MobileTabBar({ th }) {
   const [active, setActive] = useState("sec-heatmap");
   const go = (id) => { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); };
