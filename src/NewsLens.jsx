@@ -250,21 +250,21 @@ function Preorder({ th, track, submitFeedback, where = "bottom", ticker = "", th
   };
   const inp = { background: th.inputBg, border: `1px solid ${th.border}`, color: th.text, borderRadius: 10, padding: "11px 12px", fontSize: 14, fontFamily: "inherit" };
   return (
-    <div id={`preorder-${where}`} style={{ marginTop: 14, padding: 2, borderRadius: 16, background: "linear-gradient(135deg, #2F6BFF, #E84C3C)" }}>
-      <div style={{ borderRadius: 14, padding: "16px 18px", background: th.panel }}>
+    <div id={`preorder-${where}`} style={{ marginTop: 14, borderRadius: 16, border: `1px solid ${th.border}`, background: th.panel }}>
+      <div style={{ borderRadius: 16, padding: "18px 20px" }}>
         {state === "done" ? (
           <div style={{ fontSize: 14, color: LENS_COLORS.ok, fontWeight: 700, lineHeight: 1.5 }}>등록됐어요. 정식 출시되면 가장 먼저 쓰실 수 있게 알려드릴게요. 첫 한 달은 무료예요.</div>
         ) : (
           <>
-            <div style={{ display: "inline-block", fontSize: 11, fontWeight: 800, color: "#fff", background: "#E84C3C", borderRadius: 999, padding: "3px 9px", marginBottom: 8 }}>베타 · 지금 남기면 첫 한 달 무료</div>
-            <div style={{ fontSize: 17, fontWeight: 800, color: th.text, lineHeight: 1.35 }}>이런 분석, 내 종목으로 매일 받아보고 싶다면</div>
+            <div style={{ display: "inline-block", fontSize: 11.5, fontWeight: 600, color: th.textDim, background: th.panelAlt, borderRadius: 999, padding: "3px 10px", marginBottom: 10 }}>베타 · 지금 남기면 첫 한 달 무료</div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: th.text, lineHeight: 1.35 }}>이런 분석, 내 종목으로 매일 받아보고 싶다면</div>
             <div style={{ fontSize: 13, color: th.textDim, marginTop: 5, lineHeight: 1.55 }}>지금은 베타예요. 이메일을 남겨 주시면 정식 버전이 나왔을 때 가장 먼저 쓰실 수 있게 해드려요. 지금 남기시면 첫 한 달 무료, 이후 월 9,900원 예정이에요.</div>
             <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
               <input value={tickers} onChange={(e) => setTickers(e.target.value)} onFocus={touch} placeholder="관심 종목 (선택, 예: TSLA, 삼성전자)" style={inp} />
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onFocus={touch} placeholder="이메일 주소" style={{ ...inp, flex: 1, minWidth: 200 }} />
                 <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending"}
-                  style={{ background: th.accent, color: th.onAccent, border: "none", padding: "11px 20px", borderRadius: 9999, fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "먼저 써보기"}</button>
+                  style={{ background: th.accent, color: th.onAccent, border: "none", padding: "11px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "먼저 써보기"}</button>
               </div>
             </div>
             <label style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 8, fontSize: 11.5, color: th.textDim, cursor: "pointer", lineHeight: 1.5 }}>
@@ -295,9 +295,9 @@ function StickyCta({ th, track }) {
   };
   return (
     <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: narrow ? 78 : 22, zIndex: 9000, width: narrow ? "calc(100% - 24px)" : "auto", maxWidth: 640 }}>
-      <button className="ph-btn" onClick={go} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between", padding: "12px 16px", borderRadius: 14, border: "none", cursor: "pointer", background: "linear-gradient(135deg, #2F6BFF, #E84C3C)", color: "#fff", boxShadow: "0 10px 30px rgba(0,0,0,.35)", textAlign: "left" }}>
-        <span style={{ fontSize: 13.5, fontWeight: 700, lineHeight: 1.35 }}>이 분석, 내 종목으로 매일 받아보기 <span style={{ opacity: .9, fontWeight: 600 }}>· 지금 남기면 첫 한 달 무료</span></span>
-        <span style={{ background: "#fff", color: "#111", fontWeight: 800, fontSize: 13, padding: "7px 12px", borderRadius: 999, whiteSpace: "nowrap" }}>먼저 써보기</span>
+      <button className="ph-btn" onClick={go} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between", padding: "12px 16px", borderRadius: 9999, cursor: "pointer", background: th.panel, border: `1px solid ${th.border}`, color: th.text, boxShadow: "0 4px 12px rgba(0,0,0,.12)", textAlign: "left" }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, paddingLeft: 4 }}>이 분석, 내 종목으로 매일 받아보기 <span style={{ color: th.textDim, fontWeight: 400 }}>· 지금 남기면 첫 한 달 무료</span></span>
+        <span style={{ background: th.accent, color: th.onAccent, fontWeight: 600, fontSize: 13, padding: "7px 14px", borderRadius: 999, whiteSpace: "nowrap" }}>먼저 써보기</span>
       </button>
     </div>
   );

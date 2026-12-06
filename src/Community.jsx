@@ -52,14 +52,14 @@ const VS_LLM = [
 ];
 function Criteria({ th }) {
   const card = { background: th.band, borderRadius: 12, padding: "12px 14px" };
-  const h = { fontSize: 13, fontWeight: 800, color: th.text, marginBottom: 8 };
+  const h = { fontSize: 13, fontWeight: 600, color: th.text, marginBottom: 8 };
   return (
     <div id="lens-criteria" style={{ marginTop: 18, display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
       <div style={card}>
         <div style={h}>판독 기준: 4가지 질문</div>
         {CRITERIA.map(([n, q, d]) => (
           <div key={n} style={{ display: "flex", gap: 8, marginBottom: 7 }}>
-            <span style={{ flex: "none", width: 18, height: 18, borderRadius: 9, background: th.accent, color: th.onAccent, fontSize: 11, fontWeight: 800, display: "grid", placeItems: "center" }}>{n}</span>
+            <span style={{ flex: "none", width: 18, height: 18, borderRadius: 9, background: th.panelAlt, color: th.text, fontSize: 11, fontWeight: 600, display: "grid", placeItems: "center" }}>{n}</span>
             <div style={{ fontSize: 12.5, lineHeight: 1.5 }}><b style={{ color: th.text }}>{q}</b><div style={{ color: th.textDim }}>{d}</div></div>
           </div>
         ))}
@@ -94,19 +94,28 @@ export function NewsCheck({ th, track, Panel }) {
   return (
     <Panel th={th} title="뉴스 판독 요청" sub="궁금한 뉴스 링크를 넣으면, 그 종목에 단기·장기 어떤 영향인지 판독 리포트를 남겨드려요">
       <div style={{ display: "grid", gap: 8 }}>
-        <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="뉴스 링크 (https://...)" style={inp} />
+        <input id="newscheck-url" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="뉴스 링크 (https://...)" style={inp} />
         <div style={{ display: "grid", gridTemplateColumns: "minmax(0,1fr) minmax(0,2fr)", gap: 8 }}>
           <input value={ticker} onChange={(e) => setTicker(e.target.value)} placeholder="종목 (예: NVDA, 삼성전자)" style={inp} />
           <input value={thesis} onChange={(e) => setThesis(e.target.value)} placeholder="내가 이 종목을 산 이유 (선택)" style={inp} />
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
           <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending" || err === "off"}
-            style={{ background: th.accent, color: th.onAccent, border: "none", padding: "10px 20px", borderRadius: 9999, fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "판독 요청하기"}</button>
+            style={{ background: th.accent, color: th.onAccent, border: "none", padding: "10px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "판독 요청하기"}</button>
           <span style={{ fontSize: 12, color: state === "invalid" || state === "fail" ? "#E84C3C" : th.textFaint }}>
             {state === "invalid" ? "링크를 확인해 주세요 (https://로 시작)." : state === "fail" ? "전송에 실패했어요. 잠시 후 다시 시도해 주세요." : state === "done" ? "접수됐어요. 베타 기간에는 사람이 함께 검토해서 보통 하루 안에 결과가 아래에 올라와요." : "요청과 결과는 아래 아카이브에 공개돼요. 이메일 같은 개인정보는 적지 마세요."}
           </span>
         </div>
       </div>
+      {state === "done" && (
+        <div style={{ marginTop: 10, padding: "12px 14px", borderRadius: 12, background: th.band, display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+          <span style={{ fontSize: 13, color: th.text, fontWeight: 700, flex: "1 1 220px" }}>기다리는 동안 예시 판독을 먼저 보거나, 결과를 메일로 받아 보세요.</span>
+          <button className="ph-btn" onClick={() => { track("newscheck_next", { to: "example" }); window.dispatchEvent(new CustomEvent("ph:lens-guide", { detail: "example" })); }}
+            style={{ background: "transparent", color: th.text, border: `1px solid ${th.border}`, padding: "8px 14px", borderRadius: 9999, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>예시 판독 보기</button>
+          <button className="ph-btn" onClick={() => { track("newscheck_next", { to: "email" }); window.dispatchEvent(new CustomEvent("ph:lens-guide", { detail: "email" })); }}
+            style={{ background: th.accent, color: th.onAccent, border: "none", padding: "8px 14px", borderRadius: 9999, fontWeight: 600, fontSize: 13, cursor: "pointer" }}>결과 메일로 받기</button>
+        </div>
+      )}
       <Criteria th={th} />
       <div style={{ marginTop: 16 }}>
         <div style={{ fontSize: 12.5, fontWeight: 700, color: th.textDim, marginBottom: 8 }}>판독 아카이브 {rows.length ? `· 최근 ${rows.length}건` : ""}</div>
@@ -153,13 +162,13 @@ export function Comments({ th, track, Panel }) {
   const counts = rows.reduce((a, r) => { if (r.pay) a[r.pay] = (a[r.pay] || 0) + 1; return a; }, {});
   return (
     <Panel th={th} title="이 판독기, 솔직하게 평가해 주세요" sub="남긴 의견은 모두에게 공개돼요. 아직 만드는 중이라 쓴소리가 제일 도움이 돼요">
-      <div style={{ padding: 2, borderRadius: 16, background: "linear-gradient(135deg, #2F6BFF, #E84C3C)" }}>
-        <div style={{ borderRadius: 14, padding: "14px 16px", background: th.panel, display: "grid", gap: 8 }}>
+      <div style={{ borderRadius: 16, border: `1px solid ${th.border}` }}>
+        <div style={{ borderRadius: 16, padding: "16px 18px", display: "grid", gap: 8 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: th.text }}>월 9,900원이라면?</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {Object.entries(PAY).map(([k, [label, c]]) => (
               <button key={k} className="ph-btn" onClick={() => { setPay(pay === k ? "" : k); track("comment_pay_pick", { pay: k }); }}
-                style={{ border: `1.5px solid ${pay === k ? c : th.border}`, background: pay === k ? c : "transparent", color: pay === k ? "#fff" : th.text, borderRadius: 999, padding: "6px 12px", fontSize: 12.5, fontWeight: 700, cursor: "pointer" }}>
+                style={{ border: `1px solid ${pay === k ? th.text : th.border}`, background: pay === k ? th.panelAlt : "transparent", color: th.text, borderRadius: 999, padding: "6px 13px", fontSize: 12.5, fontWeight: pay === k ? 600 : 400, cursor: "pointer" }}>
                 {label}{counts[k] ? ` · ${counts[k]}` : ""}
               </button>
             ))}
@@ -170,7 +179,7 @@ export function Comments({ th, track, Panel }) {
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <input value={nick} onChange={(e) => setNick(e.target.value)} placeholder="닉네임 (선택)" maxLength={20} style={{ ...inp, flex: 1, minWidth: 140, width: "auto" }} />
             <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending" || err === "off"}
-              style={{ background: th.accent, color: th.onAccent, border: "none", padding: "10px 20px", borderRadius: 9999, fontWeight: 800, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "올리는 중…" : "의견 남기기"}</button>
+              style={{ background: th.accent, color: th.onAccent, border: "none", padding: "10px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "올리는 중…" : "의견 남기기"}</button>
           </div>
           {state === "invalid" && <div style={{ fontSize: 12, color: "#E84C3C" }}>내용을 두 글자 이상 적어 주세요.</div>}
           {state === "fail" && <div style={{ fontSize: 12, color: "#E84C3C" }}>올리지 못했어요. 잠시 후 다시 시도해 주세요.</div>}
