@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import LENS_DEMO_KO from "./lensDemo.json";
 import LENS_DEMO_EN from "./lensDemo.en.json";
 import { isEN } from "./i18n.js";
+import { thesisHint } from "./thesisHints.js";
 const LENS_DEMO = isEN() ? LENS_DEMO_EN : LENS_DEMO_KO;
 
 /* ------------------------------------------------------------------ *
@@ -130,7 +131,40 @@ function List({ th, icon, title, items }) {
   );
 }
 
-function LensRow({ th, h, open, onToggle, onUpdate, track }) {
+
+function ThesisInput({ th, h, onUpdate, track }) {
+  const en = isEN();
+  const hint = useMemo(() => thesisHint(h, en), [h.ticker, h.name, h.sector, en]); // eslint-disable-line react-hooks/exhaustive-deps
+  const v = h.thesis || "";
+  const showGhost = hint && hint.startsWith(v) && v.length < hint.length;
+  const fill = (how) => { onUpdate(h.id, { thesis: hint }); track("thesis_tab_fill", { ticker: h.ticker, how }); };
+  const box = { width: "100%", padding: "10px 12px", fontSize: 13.5, fontFamily: "inherit", lineHeight: 1.5, borderRadius: 10, whiteSpace: "pre-wrap", wordBreak: "break-word", boxSizing: "border-box" };
+  return (
+    <div style={{ marginTop: 6 }}>
+      <div style={{ position: "relative" }}>
+        {showGhost && <div aria-hidden style={{ position: "absolute", inset: 0, background: th.inputBg, borderRadius: 10 }} />}
+        {showGhost && (
+          <div aria-hidden style={{ ...box, position: "absolute", inset: 0, border: "1px solid transparent", pointerEvents: "none", overflow: "hidden" }}>
+            <span style={{ color: "transparent" }}>{v}</span>
+            <span style={{ color: th.textFaint, opacity: 0.75 }}>{hint.slice(v.length)}</span>
+            <span style={{ marginLeft: 6, fontSize: 10.5, fontWeight: 700, color: th.textDim, border: `1px solid ${th.border}`, borderRadius: 5, padding: "0 5px", whiteSpace: "nowrap" }}>Tab ↹</span>
+          </div>
+        )}
+        <textarea value={v} rows={2}
+          onChange={(e) => onUpdate(h.id, { thesis: e.target.value })}
+          onKeyDown={(e) => { if (e.key === "Tab" && !e.shiftKey && showGhost) { e.preventDefault(); fill("tab"); } }}
+          onBlur={() => { if (v.trim()) track("thesis_written", { ticker: h.ticker, len: v.trim().length, same_as_hint: v === hint }); }}
+          style={{ ...box, display: "block", position: "relative", background: showGhost ? "transparent" : th.inputBg, border: `1px solid ${th.border}`, color: th.text, resize: "vertical", minHeight: 64 }} />
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
+        <span style={{ fontSize: 11.5, color: th.textFaint }}>왜 샀는지 한두 줄로 적어 주세요. 모르겠으면 Tab 키나 오른쪽 버튼으로 시장의 일반적인 근거를 채운 뒤 내 말로 고쳐 보세요.</span>
+        {showGhost && <button className="ph-btn" onClick={() => fill("button")} style={{ marginLeft: "auto", background: "transparent", border: `1px solid ${th.border}`, color: th.text, borderRadius: 999, padding: "4px 10px", fontSize: 11.5, fontWeight: 700, cursor: "pointer" }}>↹ 추천 근거로 채우기</button>}
+      </div>
+    </div>
+  );
+}
+
+function LensRow({ th, h, open, onToggle, onUpdate, track, submitFeedback }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const b = h.brief;
@@ -144,11 +178,11 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
       if (brief.demo && !(h.thesis || "").trim() && brief.thesis) patch.thesis = brief.thesis;
       onUpdate(h.id, patch);
     }
-    catch (e) { track("lens_brief_fail", { reason: e.message }); setErr(e.message === "nokey" ? "지금은 무료 베타라 실시간 분석이 잠시 닫혀 있어요. NVDA·IREN 예시로 먼저 체험해 보시고, 아래에서 사전예약하시면 열리는 대로 알려드릴게요." : e.message === "limit" ? "오늘 사용 한도에 도달했어요. 내일 다시 시도해 주세요." : "브리핑을 가져오지 못했어요. 잠시 후 다시 시도해 주세요."); }
+    catch (e) { track("lens_brief_fail", { reason: e.message }); setErr(e.message === "nokey" ? "지금은 무료 베타라 실시간 분석이 잠시 닫혀 있어요. NVDA·IREN 예시로 먼저 체험해 보시고, 위 칸에 이메일을 남겨 주시면 정식 버전을 가장 먼저 쓰실 수 있게 알려드릴게요." : e.message === "limit" ? "오늘 사용 한도에 도달했어요. 내일 다시 시도해 주세요." : "브리핑을 가져오지 못했어요. 잠시 후 다시 시도해 주세요."); }
     finally { setBusy(false); }
   };
   return (
-    <div id={`lens-${h.id}`} style={{ border: `1px solid ${open ? th.borderHover : th.border}`, borderRadius: 14, background: th.panel, overflow: "hidden" }}>
+    <div id={`lens-${h.id}`} style={{ scrollMarginTop: 120, border: `1px solid ${open ? th.borderHover : th.border}`, borderRadius: 14, background: th.panel, overflow: "hidden" }}>
       <button className="ph-btn" onClick={onToggle} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, padding: "12px 14px", background: "transparent", border: "none", color: th.text, cursor: "pointer", textAlign: "left" }}>
         <span style={{ width: 10, height: 10, borderRadius: 3, background: sig ? LENS_COLORS[sig] : th.heatNeu, flexShrink: 0 }} />
         <span style={{ fontWeight: 700, fontSize: 14 }}>{h.ticker}</span>
@@ -159,9 +193,7 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
       {open && (
         <div style={{ padding: "0 14px 16px" }}>
           <label style={{ fontSize: 12, fontWeight: 700, color: th.textDim }}>나의 장기 투자 근거</label>
-          <textarea value={h.thesis || ""} onChange={(e) => onUpdate(h.id, { thesis: e.target.value })}
-            placeholder="이 종목을 왜 들고 있는지 한두 줄로 적어 주세요. 예) 데이터센터 GPU 수요의 구조적 성장 + CUDA 생태계 해자"
-            rows={2} style={{ width: "100%", marginTop: 6, background: th.inputBg, border: `1px solid ${th.border}`, color: th.text, borderRadius: 10, padding: "10px 12px", fontSize: 13.5, fontFamily: "inherit", resize: "vertical", lineHeight: 1.5 }} />
+          <ThesisInput th={th} h={h} onUpdate={onUpdate} track={track} />
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 10, flexWrap: "wrap" }}>
             <button className="ph-btn ph-primary" disabled={busy} onClick={run}
               style={{ background: th.accent, color: th.onAccent, border: "none", padding: "9px 18px", borderRadius: 9999, fontWeight: 700, fontSize: 13, cursor: busy ? "wait" : "pointer", opacity: busy ? 0.7 : 1 }}>
@@ -170,6 +202,7 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
             {b && <span style={{ fontSize: 11.5, color: th.textFaint }}>{b.demo ? "예시 데이터 · " : ""}{new Date(b.ts).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })} 기준</span>}
           </div>
           {err && <div style={{ marginTop: 10, fontSize: 12.5, color: LENS_COLORS.risk }}>{err}</div>}
+          {!b && submitFeedback && <Preorder th={th} track={track} submitFeedback={submitFeedback} where="row" ticker={h.ticker} thesis={h.thesis || ""} />}
           {b && (
             <div style={{ marginTop: 14 }}>
               <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
@@ -185,6 +218,7 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
                   );
                 })}
               </div>
+              {submitFeedback && <Preorder th={th} track={track} submitFeedback={submitFeedback} where="row" ticker={h.ticker} thesis={h.thesis || ""} />}
               <List th={th} icon="🚨" title="이런 뉴스가 나오면 다시 점검" items={b.sell_alerts} />
               <List th={th} icon="👀" title="계속 지켜볼 것" items={b.watch_items} />
               {b.consensus && <List th={th} icon="💡" title="시장의 일반적인 투자 근거" items={[b.consensus, ...(b.consensus_points || [])]} />}
@@ -197,47 +231,74 @@ function LensRow({ th, h, open, onToggle, onUpdate, track }) {
   );
 }
 
-function Preorder({ th, track, submitFeedback }) {
-  const [open, setOpen] = useState(false);
+function Preorder({ th, track, submitFeedback, where = "bottom", ticker = "", thesis = "" }) {
   const [email, setEmail] = useState("");
+  const [tickers, setTickers] = useState("");
   const [agree, setAgree] = useState(false);
-  const [state, setState] = useState("idle");
+  const [state, setState] = useState(() => { try { return localStorage.getItem("ph_preorder_done") ? "done" : "idle"; } catch { return "idle"; } });
+  const touched = React.useRef(false);
+  const touch = () => { if (!touched.current) { touched.current = true; track("preorder_click", { from: "lens", where }); } };
   const submit = async () => {
+    touch();
     if (!/^\S+@\S+\.\S+$/.test(email) || !agree) { setState("invalid"); return; }
     setState("sending");
-    const r = await submitFeedback({ type: "preorder", message: "뉴스 렌즈 아침 브리핑 사전예약 (첫 달 무료 → 월 9,900원 예정)", email, meta: { from: "lens_preorder", plan: "first_month_free_then_9900" } });
-    track("preorder_submit", { ok: r.ok });
+    let channel = ""; try { channel = new URLSearchParams(window.location.search).get("from") || ""; } catch { /* ignore */ }
+    const r = await submitFeedback({ type: "preorder", message: `악재 판독기 베타 사전등록 (첫 한 달 무료 → 월 9,900원 예정) · 관심 종목: ${tickers || "-"}`, email, meta: { from: "lens_preorder", where, channel, tickers, opened_ticker: ticker, thesis, plan: "first_month_free_then_9900" } });
+    track("preorder_submit", { ok: r.ok, where, has_tickers: !!tickers.trim() });
+    if (r.ok) { try { localStorage.setItem("ph_preorder_done", "1"); } catch { /* ignore */ } }
     setState(r.ok ? "done" : "fail");
   };
+  const inp = { background: th.inputBg, border: `1px solid ${th.border}`, color: th.text, borderRadius: 10, padding: "11px 12px", fontSize: 14, fontFamily: "inherit" };
   return (
-    <div style={{ marginTop: 16, border: `1px solid ${th.border}`, borderRadius: 14, padding: "16px 18px", background: th.band }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-        <div style={{ flex: 1, minWidth: 220 }}>
-          <div style={{ fontSize: 14.5, fontWeight: 700, color: th.text }}>매일 아침, 내 보유 종목 브리핑을 받아보세요</div>
-          <div style={{ fontSize: 12.5, color: th.textDim, marginTop: 3, lineHeight: 1.5 }}>정식 버전은 보유 종목 전체를 매일 아침 자동으로 점검해 근거를 흔드는 뉴스만 한 통으로 보내드려요. 첫 달 무료, 이후 월 9,900원 예정.</div>
-        </div>
-        {!open && state !== "done" && (
-          <button className="ph-btn" onClick={() => { setOpen(true); track("preorder_click", { from: "lens" }); }}
-            style={{ background: th.text, color: th.bg, border: "none", padding: "10px 18px", borderRadius: 9999, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>첫 달 무료로 사전예약</button>
+    <div id={`preorder-${where}`} style={{ marginTop: 14, borderRadius: 16, border: `1px solid ${th.border}`, background: th.panel }}>
+      <div style={{ borderRadius: 16, padding: "18px 20px" }}>
+        {state === "done" ? (
+          <div style={{ fontSize: 14, color: LENS_COLORS.ok, fontWeight: 700, lineHeight: 1.5 }}>등록됐어요. 정식 출시되면 가장 먼저 쓰실 수 있게 알려드릴게요. 첫 한 달은 무료예요.</div>
+        ) : (
+          <>
+            <div style={{ display: "inline-block", fontSize: 11.5, fontWeight: 600, color: th.textDim, background: th.panelAlt, borderRadius: 999, padding: "3px 10px", marginBottom: 10 }}>베타 · 지금 남기면 첫 한 달 무료</div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: th.text, lineHeight: 1.35 }}>이런 분석, 내 종목으로 매일 받아보고 싶다면</div>
+            <div style={{ fontSize: 13, color: th.textDim, marginTop: 5, lineHeight: 1.55 }}>지금은 베타예요. 이메일을 남겨 주시면 정식 버전이 나왔을 때 가장 먼저 쓰실 수 있게 해드려요. 지금 남기시면 첫 한 달 무료, 이후 월 9,900원 예정이에요.</div>
+            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+              <input value={tickers} onChange={(e) => setTickers(e.target.value)} onFocus={touch} placeholder="관심 종목 (선택, 예: TSLA, 삼성전자)" style={inp} />
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onFocus={touch} placeholder="이메일 주소" style={{ ...inp, flex: 1, minWidth: 200 }} />
+                <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending"}
+                  style={{ background: th.accent, color: th.onAccent, border: "none", padding: "11px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "먼저 써보기"}</button>
+              </div>
+            </div>
+            <label style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 8, fontSize: 11.5, color: th.textDim, cursor: "pointer", lineHeight: 1.5 }}>
+              <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); touch(); }} style={{ marginTop: 2 }} />
+              출시 알림과 베타 안내를 위한 이메일·종목 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.
+            </label>
+            {state === "invalid" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>이메일 주소와 동의 체크를 확인해 주세요.</div>}
+            {state === "fail" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>전송에 실패했어요. 잠시 후 다시 시도해 주세요.</div>}
+          </>
         )}
       </div>
-      {open && state !== "done" && (
-        <div style={{ marginTop: 12 }}>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="이메일 주소"
-              style={{ flex: 1, minWidth: 200, background: th.inputBg, border: `1px solid ${th.border}`, color: th.text, borderRadius: 10, padding: "10px 12px", fontSize: 13.5, fontFamily: "inherit" }} />
-            <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending"}
-              style={{ background: th.accent, color: th.onAccent, border: "none", padding: "10px 18px", borderRadius: 9999, fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "예약하기"}</button>
-          </div>
-          <label style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 8, fontSize: 11.5, color: th.textDim, cursor: "pointer", lineHeight: 1.5 }}>
-            <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} style={{ marginTop: 2 }} />
-            출시 알림을 위한 이메일 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.
-          </label>
-          {state === "invalid" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>이메일 주소와 동의 체크를 확인해 주세요.</div>}
-          {state === "fail" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>전송에 실패했어요. 잠시 후 다시 시도해 주세요.</div>}
-        </div>
-      )}
-      {state === "done" && <div style={{ marginTop: 10, fontSize: 13, color: LENS_COLORS.ok, fontWeight: 700 }}>예약됐어요. 출시되면 가장 먼저 알려드릴게요.</div>}
+    </div>
+  );
+}
+
+function StickyCta({ th, track }) {
+  const [hide, setHide] = useState(() => { try { return !!localStorage.getItem("ph_preorder_done"); } catch { return false; } });
+  React.useEffect(() => {
+    const t = setInterval(() => { try { if (localStorage.getItem("ph_preorder_done")) setHide(true); } catch { /* ignore */ } }, 1500);
+    return () => clearInterval(t);
+  }, []);
+  if (hide) return null;
+  const narrow = typeof window !== "undefined" && window.innerWidth < 768;
+  const go = () => {
+    track("preorder_sticky_click", {});
+    const el = document.getElementById("preorder-row");
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.querySelector("input[type=email]")?.focus(), 450); }
+  };
+  return (
+    <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: narrow ? 78 : 22, zIndex: 9000, width: narrow ? "calc(100% - 24px)" : "auto", maxWidth: 640 }}>
+      <button className="ph-btn" onClick={go} style={{ width: "100%", display: "flex", alignItems: "center", gap: 10, justifyContent: "space-between", padding: "12px 16px", borderRadius: 9999, cursor: "pointer", background: th.panel, border: `1px solid ${th.border}`, color: th.text, boxShadow: "0 4px 12px rgba(0,0,0,.12)", textAlign: "left" }}>
+        <span style={{ fontSize: 13.5, fontWeight: 600, lineHeight: 1.35, paddingLeft: 4 }}>이 분석, 내 종목으로 매일 받아보기 <span style={{ color: th.textDim, fontWeight: 400 }}>· 지금 남기면 첫 한 달 무료</span></span>
+        <span style={{ background: th.accent, color: th.onAccent, fontWeight: 600, fontSize: 13, padding: "7px 14px", borderRadius: 999, whiteSpace: "nowrap" }}>먼저 써보기</span>
+      </button>
     </div>
   );
 }
@@ -266,7 +327,7 @@ export default function NewsLens({ th, holdings, onUpdate, focusId, setFocusId, 
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {shown.map((h) => (
               <LensRow key={h.id} th={th} h={h} open={focusId === h.id} track={track}
-                onToggle={() => setFocusId(focusId === h.id ? null : h.id)} onUpdate={onUpdate} />
+                onToggle={() => setFocusId(focusId === h.id ? null : h.id)} onUpdate={onUpdate} submitFeedback={submitFeedback} />
             ))}
           </div>
           {list.length > 6 && (
@@ -276,7 +337,8 @@ export default function NewsLens({ th, holdings, onUpdate, focusId, setFocusId, 
           )}
         </>
       )}
-      <Preorder th={th} track={track} submitFeedback={submitFeedback} />
+      {focusId && list.some((h) => focusId === h.id) && <StickyCta th={th} track={track} />}
+      {!list.some((h) => focusId === h.id) && <Preorder th={th} track={track} submitFeedback={submitFeedback} where="bottom" />}
     </Panel>
   );
 }
