@@ -8,6 +8,7 @@ import {
   Eye, EyeOff, Compass, Newspaper, MessageSquare,
 } from "lucide-react";
 import { NewsCheck, Comments } from "./Community.jsx";
+import { isEN, setLang } from "./i18n.js";
 import { supabase, supabaseEnabled, normUser, loadCloud, saveCloud } from "./supabase.js";
 import NewsLens, { LENS_COLORS, LENS_LABEL, lensSignal, LensLegend, demoBriefFor } from "./NewsLens.jsx";
 
@@ -1089,6 +1090,7 @@ export default function App() {
 
   /* 커뮤니티 링크 ?demo=lens → 예시 포트폴리오 + 뉴스 신호 히트맵 + 엔비디아 브리핑을 바로 보여줌 */
   const lensDemoDone = useRef(false);
+  const [lensGuide, setLensGuide] = useState(false);
   useEffect(() => {
     if (!hydrated || lensDemoDone.current) return;
     let want = false;
@@ -1108,9 +1110,40 @@ export default function App() {
     const nv = hs.find((h) => h.ticker === "NVDA");
     if (nv) setLensFocus(nv.id);
     track("lens_demo_open");
+    setLensGuide(true);
     // 링크로 들어온 사람이 요약 카드 대신 바로 '뉴스 신호 히트맵'을 보도록 스크롤
     setTimeout(() => { try { document.getElementById("sec-heatmap")?.scrollIntoView({ behavior: "smooth", block: "start" }); } catch { /* ignore */ } }, 700);
   }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /* 체험 안내 카드·판독 요청 완료 후 버튼 → 해당 위치로 이동 */
+  const guideGo = useCallback((step) => {
+    track("lens_guide_click", { step });
+    const target = holdings.find((h) => h.ticker === "NVDA" && h.brief) || holdings.find((h) => h.brief);
+    const scrollTo = (el, block = "start") => el?.scrollIntoView({ behavior: "smooth", block });
+    if (step === "check") {
+      scrollTo(document.getElementById("sec-check"));
+      setTimeout(() => document.getElementById("newscheck-url")?.focus({ preventScroll: true }), 600);
+      return;
+    }
+    if (!target) return;
+    setHeatMode("news"); setLensFocus(target.id);
+    setTimeout(() => {
+      const row = document.getElementById(`lens-${target.id}`);
+      if (step === "email") {
+        const el = document.getElementById("preorder-row");
+        scrollTo(el || row, "center");
+        setTimeout(() => (el || document).querySelector("input[type=email]")?.focus({ preventScroll: true }), 600);
+      } else {
+        scrollTo(row);
+        if (step === "thesis") setTimeout(() => { const ta = row?.querySelector("textarea"); if (ta) { ta.focus({ preventScroll: true }); ta.setSelectionRange(ta.value.length, ta.value.length); } }, 600);
+      }
+    }, 120);
+  }, [holdings]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const on = (e) => guideGo(e.detail === "email" ? "email" : "thesis");
+    window.addEventListener("ph:lens-guide", on);
+    return () => window.removeEventListener("ph:lens-guide", on);
+  }, [guideGo]);
 
   const exitPreview = useCallback(() => {
     if (preBackup) { setHoldings(preBackup.holdings); setCash(preBackup.cash); setAdvanced(!!preBackup.advanced); }
@@ -1353,6 +1386,7 @@ export default function App() {
         @media (max-width:640px){.mobile-tabbar{display:flex !important;} .app-body{padding-bottom:78px !important;} .footer-inner{padding:34px 18px 104px !important;}}
         @media (max-width:640px){
           .app-header{flex-wrap:wrap !important;padding:11px 14px !important;gap:9px !important;}
+          .app-header .ph-btn{width:34px;height:34px;} .lang-seg button{padding:5px 8px !important;} .app-header{gap:6px !important;}
           .app-brand .brand-name{display:none !important;}
           .app-headline{order:9 !important;width:100% !important;text-align:left !important;margin-right:0 !important;}
           .app-headline .app-delta{justify-content:flex-start !important;}
@@ -1384,6 +1418,7 @@ export default function App() {
           </div>
         </div>
         <Segmented th={th} value={displayCur} onChange={setDisplayCur} options={[["USD", "$"], ["KRW", "₩"]]} />
+        <span className="lang-seg" title="언어 / Language"><Segmented th={th} small value={isEN() ? "en" : "ko"} onChange={setLang} options={[["ko", "KO"], ["en", "EN"]]} /></span>
         <button className="ph-btn" onClick={refresh} title="새로고침" style={iconBtn(th)}><RefreshCw size={16} className={loading ? "spin" : ""} color={th.accent} /></button>
         <button className="ph-btn" onClick={() => setThemeName(themeName === "dark" ? "light" : "dark")} title="테마" style={iconBtn(th)}>{themeName === "dark" ? <Sun size={16} /> : <Moon size={16} />}</button>
         {user ? (
@@ -1444,6 +1479,7 @@ export default function App() {
         <SummaryBand th={th} totalAssets={totalAssets} cost={positionsCost} value={positionsValue} ret={totalReturn} pnl={positionsValue - positionsCost} dayPnl={dayPnl} periodReturns={periodReturns} count={activeHoldings.filter((h) => h.ticker).length} displayCur={displayCur} hideAmt={hideAmt} onToggleHide={() => setHideAmt((v) => !v)} divAnnual={dividendData.totalAnnual} />
         {/* Heatmap — full width */}
         <div id="sec-heatmap" className="sec">
+        {lensGuide && previewMode && <LensGuide th={th} go={guideGo} onClose={() => { setLensGuide(false); track("lens_guide_close"); }} />}
         <Panel th={th} title="Heatmap"
           titleExtra={<Segmented th={th} value={heatMode} onChange={(m) => { setHeatMode(m); if (m === "news") track("lens_heat_mode"); }} options={[["change", "현재가"], ["return", "내 수익률"], ["news", "뉴스 신호"]]} />}
           right={heatMode === "news" ? null : <HeatControls th={th} mode={heatMode} cap={capNow} setCap={heatMode === "return" ? setCapReturn : setCapChange} showPct={showPct} setShowPct={setShowPct} labelMode={labelMode} setLabelMode={setLabelMode} />}>
@@ -1918,6 +1954,37 @@ function Panel({ th, title, sub, titleExtra, right, glow, children }) {
     </div>
   );
 }
+
+/* 체험 링크로 들어온 사람에게 '무엇을 하면 되는지' 3단계로 안내 */
+function LensGuide({ th, go, onClose }) {
+  const steps = [
+    ["1", "산 이유 적기", "엔비디아에 예시 이유가 적혀 있어요. 내 생각대로 고쳐 보세요. 다른 종목은 Tab 키로 기본 근거를 채울 수 있어요.", "적어 보기", "thesis"],
+    ["2", "판독 결과 보기", "그 이유를 기준으로 최근 뉴스가 노이즈인지, 단기 악재인지, 가설을 깨는지 색으로 보여 줘요. 지금은 미리 판독해 둔 예시예요.", "예시 판독 보기", "example"],
+    ["3", "내 뉴스로 요청하기", "내 종목 뉴스 링크를 넣으면 베타 기간에는 사람이 함께 검토해 보통 하루 안에 판독을 올려 드려요.", "링크 넣으러 가기", "check"],
+  ];
+  return (
+    <div style={{ position: "relative", marginBottom: 14, borderRadius: 16, border: `1px solid ${th.border}`, background: th.panel }}>
+      <div style={{ borderRadius: 16, padding: "18px 20px" }}>
+        <button onClick={onClose} aria-label="닫기" style={{ position: "absolute", top: 10, right: 14, background: "transparent", border: "none", color: th.textFaint, fontSize: 18, cursor: "pointer" }}>×</button>
+        <div style={{ fontSize: 16, fontWeight: 600, color: th.text, marginBottom: 2 }}>악재 판독기, 이렇게 써 보세요</div>
+        <div style={{ fontSize: 12.5, color: th.textDim, marginBottom: 12 }}>가입 없이 바로 해 볼 수 있어요</div>
+        <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))" }}>
+          {steps.map(([n, t, d, b, k]) => (
+            <div key={n} style={{ background: th.band, borderRadius: 12, padding: "12px 13px", display: "flex", flexDirection: "column", gap: 6 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ width: 22, height: 22, borderRadius: 11, background: th.panelAlt, color: th.textDim, fontSize: 12, fontWeight: 600, display: "grid", placeItems: "center" }}>{n}</span>
+                <span style={{ fontSize: 14, fontWeight: 600, color: th.text }}>{t}</span>
+              </div>
+              <div style={{ fontSize: 12.5, color: th.textDim, lineHeight: 1.55, flex: 1 }}>{d}</div>
+              <button className="ph-btn" onClick={() => go(k)} style={{ alignSelf: "flex-start", background: n === "1" ? th.accent : th.panelAlt, color: n === "1" ? th.onAccent : th.text, border: "none", padding: "7px 14px", borderRadius: 9999, fontWeight: 600, fontSize: 12.5, cursor: "pointer" }}>{b} →</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function Segmented({ th, value, onChange, options, small }) {
   return (
     <div style={{ display: "inline-flex", background: th.panelAlt, borderRadius: 999, padding: 3 }}>

@@ -152,24 +152,17 @@ function walk(root) {
   }
 }
 
-function toggle(en) {
-  const b = document.createElement("button");
-  b.textContent = en ? "한국어" : "EN";
-  b.setAttribute("aria-label", en ? "한국어로 보기" : "View in English");
-  Object.assign(b.style, { position: "fixed", left: "12px", bottom: "150px", zIndex: 9999, padding: "6px 11px", borderRadius: "999px",
-    border: "1px solid rgba(127,127,127,.35)", background: "rgba(20,22,26,.85)", color: "#fff", fontSize: "12px", fontWeight: 700, cursor: "pointer" });
-  b.onclick = () => {
-    const u = new URL(window.location.href); u.searchParams.set("lang", en ? "ko" : "en");
-    try { window.posthog?.capture?.("lang_toggle", { to: en ? "ko" : "en" }); } catch { /* ignore */ }
-    window.location.href = u.toString();
-  };
-  document.body.appendChild(b);
+export function setLang(lang) {
+  if ((lang === "en") === isEN()) return;
+  try { localStorage.setItem(KEY, lang); } catch { /* ignore */ }
+  try { window.posthog?.capture?.("lang_toggle", { to: lang, where: "header" }); } catch { /* ignore */ }
+  const u = new URL(window.location.href); u.searchParams.set("lang", lang);
+  window.location.href = u.toString();
 }
 
 export function initI18n() {
   const en = isEN();
   const start = () => {
-    toggle(en);
     if (!en) return;
     document.documentElement.lang = "en";
     walk(document.body);
@@ -238,4 +231,19 @@ Object.assign(DICT, {
   "물어보기 전에 매일 아침 내 종목 뉴스를 판독해 보내요": "Every morning, your stocks' news is judged and sent before you ask",
   "지난 판독이 맞았는지 기록해요. 일반 챗봇은 자기 답을 채점하지 않아요": "Past verdicts are scored. A chatbot never grades its own answers",
   "질문을 어떻게 하든 같은 4단계 기준으로 판정해요": "Same 4-step rules no matter how you phrase the question",
+});
+Object.assign(DICT, {
+  "악재 판독기, 이렇게 써 보세요": "How to use the News Lens",
+  "가입 없이 바로 해 볼 수 있어요": "No sign-up needed",
+  "산 이유 적기": "Write why you bought",
+  "엔비디아에 예시 이유가 적혀 있어요. 내 생각대로 고쳐 보세요. 다른 종목은 Tab 키로 기본 근거를 채울 수 있어요.": "NVIDIA has an example reason filled in. Rewrite it your way. For other stocks, Tab fills in a default thesis.",
+  "적어 보기": "Write it",
+  "판독 결과 보기": "See the verdict",
+  "그 이유를 기준으로 최근 뉴스가 노이즈인지, 단기 악재인지, 가설을 깨는지 색으로 보여 줘요. 지금은 미리 판독해 둔 예시예요.": "Recent news is color-coded against that reason: noise, short-term bad, or thesis-breaking. For now these are pre-made examples.",
+  "예시 판독 보기": "See example",
+  "내 뉴스로 요청하기": "Try your own news",
+  "내 종목 뉴스 링크를 넣으면 베타 기간에는 사람이 함께 검토해 보통 하루 안에 판독을 올려 드려요.": "Paste a news link for your stock. During beta a human reviews it too, usually within a day.",
+  "링크 넣으러 가기": "Paste a link",
+  "기다리는 동안 예시 판독을 먼저 보거나, 결과를 메일로 받아 보세요.": "While you wait, see an example verdict or get the result by email.",
+  "결과 메일로 받기": "Email me the result",
 });
