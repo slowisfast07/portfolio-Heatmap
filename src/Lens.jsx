@@ -20,6 +20,18 @@ async function submitFeedback(payload) {
   return { ok: false };
 }
 
+const VERDICT = {
+  noise: ["v-gray", "⚪ 노이즈", "⚪ Noise"],
+  good: ["v-green", "🟢 호재", "🟢 Good news"],
+  short_bad: ["v-amber", "🟡 단기 악재", "🟡 Short-term bad"],
+  short_bad_long_good: ["v-green", "🟢 단기 악재 · 장기 호재", "🟢 Short-term bad · long-term good"],
+  mixed: ["v-amber", "🟡 혼조 · 관찰", "🟡 Mixed · watch"],
+  long_bad: ["v-red", "🔴 장기 악재", "🔴 Long-term bad"],
+  thesis_broken: ["v-red", "🔴 투자 근거 훼손", "🔴 Thesis broken"],
+  unverifiable: ["v-gray", "❔ 확인 불가", "❔ Can't verify"],
+};
+const CONF = { low: ["확신도 낮음", "Low confidence"], medium: ["확신도 보통", "Medium confidence"], high: ["확신도 높음", "High confidence"] };
+
 const EX_URL = "https://www.nasdaq.com/articles/if-quantum-computers-break-encryption-what-happens-bitcoin";
 
 const TXT = {
@@ -41,6 +53,7 @@ const TXT = {
     queued: (t) => `접수됐어요. 베타 기간에는 사람이 함께 검토해서, 보통 하루 안에 ${t ? t + " " : ""}판독 결과를 보내 드려요. 결과를 받을 이메일을 아래에 남겨 주세요.`,
     queueFail: "접수에 실패했어요. 잠시 후 다시 시도해 주세요.",
     srcLabel: "원문 기사 보기 ↗",
+    sFacts: "기사에 나온 사실", noBody: "기사 본문을 가져오지 못해 제목 위주로 판단했어요. 원문을 꼭 확인하세요.", ai: "입력한 뉴스 링크와 산 이유는 AI 판독을 위해 Google Gemini로 전송돼요. 개인정보는 넣지 마세요.",
     sThesis: "내가 산 이유", sWhy: "근거", sAgainst: "반대 근거", sWatch: "다시 점검할 신호",
     disc: "투자 근거를 기준으로 뉴스를 정리한 참고 정보이며, 매수·매도 권유나 투자 자문이 아닙니다. 원문을 꼭 확인하세요.",
     pT: "내 종목 뉴스, 매일 아침 이렇게 받아보기",
@@ -73,6 +86,7 @@ const TXT = {
     queued: () => "Got it. During beta a human reviews each check too, usually within a day. Leave your email below to get the result.",
     queueFail: "Couldn't submit. Please try again shortly.",
     srcLabel: "Read the original article ↗",
+    sFacts: "Facts from the article", noBody: "Couldn't read the article body, so this leans on the headline. Please read the original.", ai: "Your link and thesis are sent to Google Gemini for the AI check. Don't include personal info.",
     sThesis: "Why I bought it", sWhy: "Why", sAgainst: "Counterpoint", sWatch: "Signals to recheck",
     disc: "Reference information organized around your thesis. Not a buy/sell recommendation or investment advice. Always read the original.",
     pT: "Get this for your own stocks, every morning",
@@ -148,7 +162,7 @@ const FAQ = {
       <p>투자 판단에는 정답이 없어서, '모두에게 같은 답' 대신 '같은 절차와 드러난 근거'로 객관성을 지켜요.</p>
       <ul><li>판정마다 근거가 된 기사 내용과, 건드린 투자 근거를 함께 보여 줘요.</li><li>사실(기사 내용)과 해석(판독)을 나눠 적어요.</li><li>반대 근거를 꼭 함께 적어요.</li></ul></>],
     ["내 뉴스 링크는 언제 판독되나요?", <>
-      <p>지금은 베타라 AI 판독에 사람이 함께 검토해서, 보통 하루 안에 결과를 보내 드려요. 결과를 받으려면 판독 요청 뒤에 나오는 칸에 이메일을 남겨 주세요.</p></>],
+      <p>링크를 넣고 판독을 누르면 AI가 기사 본문을 읽고 바로 판독해요. 사이트가 기사를 읽지 못하거나 AI 사용량 한도를 넘으면, 요청을 접수해 두고 사람이 함께 검토해 보통 하루 안에 결과를 보내 드려요.</p></>],
     ["투자 자문인가요?", <>
       <p>아니요. 사용자가 적은 투자 근거를 기준으로 뉴스를 정리해 주는 정보 도구예요. 매수·매도를 권하거나 가격·시점을 추천하지 않아요. 최종 판단은 항상 본인이 해야 해요.</p></>],
   ],
@@ -164,7 +178,7 @@ const FAQ = {
     ["Is the verdict objective?", <>
       <p>There's no single right answer in investing, so we stay objective through the same process and visible reasoning: every verdict shows the article facts it rests on, the part of your thesis it touches, and a counterpoint.</p></>],
     ["When do I get a result for my own link?", <>
-      <p>During beta a human reviews each check with the AI, usually within a day. Leave your email after submitting to get it.</p></>],
+      <p>Right away: the AI reads the article and checks it on the spot. If the site can't read the article or hits the AI usage limit, we queue it and a human reviews it, usually within a day.</p></>],
     ["Is this investment advice?", <>
       <p>No. It's an information tool that organizes news around the thesis you wrote. It never recommends buying, selling, prices or timing.</p></>],
   ],
@@ -211,16 +225,20 @@ function Price({ t, ticker }) {
   );
 }
 
-function Report({ ex, t }) {
+function Report({ r, t, en }) {
+  const v = VERDICT[r.verdict] || VERDICT.mixed;
   return (
     <div className="rep">
-      <span className={`vchip ${ex.verdict[0]}`}>{ex.verdict[1]}</span>
-      <div className="rh">{ex.head}</div>
-      <a className="src" href={EX_URL} target="_blank" rel="noopener noreferrer" onClick={() => track("lens_source_click")}>{t.srcLabel}</a>
-      <div className="rs"><h4>{t.sThesis}</h4><p>{ex.thesis}</p></div>
-      <div className="rs"><h4>{t.sWhy}</h4><ul>{ex.why.map((x) => <li key={x}>{x}</li>)}</ul></div>
-      <div className="rs"><h4>{t.sAgainst}</h4><ul>{ex.against.map((x) => <li key={x}>{x}</li>)}</ul></div>
-      <div className="rs"><h4>{t.sWatch}</h4><ul>{ex.watch.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      <span className={`vchip ${v[0]}`}>{en ? v[2] : v[1]}</span>
+      {r.confidence && <span className="vchip v-gray" style={{ marginLeft: 6 }}>{CONF[r.confidence]?.[en ? 1 : 0]}</span>}
+      <div className="rh">{r.head}</div>
+      <a className="src" href={r.url} target="_blank" rel="noopener noreferrer" onClick={() => track("lens_source_click")}>{r.title ? `${r.title} ↗` : t.srcLabel}</a>
+      {r.fetched === false && <div className="disc" style={{ marginTop: 8 }}>{t.noBody}</div>}
+      <div className="rs"><h4>{t.sThesis}</h4><p>{r.thesis}</p></div>
+      {r.facts?.length > 0 && <div className="rs"><h4>{t.sFacts}</h4><ul>{r.facts.map((x) => <li key={x}>{x}</li>)}</ul></div>}
+      <div className="rs"><h4>{t.sWhy}</h4><ul>{r.why.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      <div className="rs"><h4>{t.sAgainst}</h4><ul>{r.against.map((x) => <li key={x}>{x}</li>)}</ul></div>
+      <div className="rs"><h4>{t.sWatch}</h4><ul>{r.watch.map((x) => <li key={x}>{x}</li>)}</ul></div>
       <div className="disc">{t.disc}</div>
     </div>
   );
@@ -236,7 +254,8 @@ export default function Lens() {
   const [thesis, setThesis] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
-  const [out, setOut] = useState(null); // "example" | "queued"
+  const [out, setOut] = useState(null); // "report" | "queued"
+  const [res, setRes] = useState(null);
   const [open, setOpen] = useState(-1);
   const outRef = useRef(null);
 
@@ -250,23 +269,28 @@ export default function Lens() {
   const run = async () => {
     setErr("");
     if (!/^https?:\/\/\S+/.test(url.trim()) || !thesis.trim()) { setErr(t.need); return; }
-    setBusy(true); setOut(null);
+    setBusy(true); setOut(null); setRes(null);
     track("lens_submit", { example: isExample, has_ticker: !!ticker.trim() });
+    const done = () => { setBusy(false); setTimeout(() => outRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
     if (isExample) {
       await new Promise((r) => setTimeout(r, 1400));
-      setOut("example");
-    } else {
-      let ok = false;
-      if (supabaseEnabled) {
-        const { error } = await supabase.from("news_checks").insert({ url: url.trim(), ticker: ticker.trim() || null, thesis: thesis.trim(), channel: channel() || null });
-        ok = !error;
-      }
-      track("news_check_submit", { ok, where: "lens_page" });
-      if (!ok) { setBusy(false); setErr(t.queueFail); return; }
-      setOut("queued");
+      setRes({ verdict: "thesis_broken", head: ex.head, title: "", url: EX_URL, thesis: ex.thesis, why: ex.why, against: ex.against, watch: ex.watch });
+      setOut("report"); done(); return;
     }
-    setBusy(false);
-    setTimeout(() => outRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+    /* 요청은 항상 기록(판독 데이터 누적), 판독은 AI로 즉시 시도 */
+    if (supabaseEnabled) {
+      supabase.from("news_checks").insert({ url: url.trim(), ticker: ticker.trim() || null, thesis: thesis.trim(), channel: channel() || null }).then(() => {}, () => {});
+    }
+    let live = null;
+    try {
+      const r = await fetch("/api/judge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ url: url.trim(), ticker: ticker.trim(), thesis: thesis.trim(), lang: en ? "en" : "ko" }) });
+      const j = await r.json();
+      if (j.ok) live = j.result;
+      track("lens_judge", { ok: !!j.ok, err: j.error || "", verdict: j.result?.verdict || "", model: j.model || "", fetched: j.result?.fetched });
+    } catch { track("lens_judge", { ok: false, err: "network" }); }
+    if (live) { setRes({ ...live, url: url.trim(), thesis: thesis.trim() }); setOut("report"); }
+    else { track("news_check_submit", { ok: supabaseEnabled, where: "lens_page_fallback" }); setOut("queued"); }
+    done();
   };
 
   return (
@@ -302,10 +326,11 @@ export default function Lens() {
           <button className="go" onClick={run} disabled={busy}>{busy ? <><span className="spin" />{t.going}</> : t.go}</button>
         </div>
         {err && <div className="err">{err}</div>}
+        <div className="aihint">{t.ai}</div>
 
         {out && (
           <div className="out" ref={outRef}>
-            {out === "example" ? <Report ex={ex} t={t} /> : <div className="note">{t.queued(ticker.trim())}</div>}
+            {out === "report" && res ? <Report r={res} t={t} en={en} /> : <div className="note">{t.queued(ticker.trim())}</div>}
             <Price t={t} ticker={ticker.trim()} />
           </div>
         )}
