@@ -95,7 +95,7 @@ async function callGemini(key, prompt, deadline) {
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 2048 },
+          generationConfig: { temperature: 0, responseMimeType: "application/json", maxOutputTokens: 2048 },
         }),
       });
       if (!r.ok) { errs.push(`${model}:${r.status}:${(await r.text()).slice(0, 120)}`); continue; }
