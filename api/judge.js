@@ -3,9 +3,9 @@
 // Requires env var GEMINI_API_KEY (Google AI Studio, 결제 미설정 = 무료 등급). 키가 없거나 실패하면 {ok:false}.
 // Body: { url, ticker, thesis, lang }  ->  { ok, result:{ verdict, head, title, facts[], why[], against[], watch[], confidence, fetched } }
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
-const MODELS = ["gemini-flash-latest", "gemini-3.5-flash", "gemini-3.1-flash-lite-preview", "gemini-2.5-flash", "gemini-2.0-flash"];
+const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
 const VERDICTS = ["noise", "short_bad", "short_bad_long_good", "long_bad", "thesis_broken", "good", "mixed", "unverifiable"];
 
 /* 내부망·로컬 주소로의 요청 차단 (SSRF 방지) */
@@ -28,7 +28,7 @@ function decode(s) {
 /* 기사 HTML -> 제목 + 본문 텍스트 (앞부분만) */
 async function fetchArticle(u) {
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 7000);
+  const timer = setTimeout(() => ctrl.abort(), 6000);
   try {
     const r = await fetch(u.href, {
       signal: ctrl.signal, redirect: "follow",
@@ -46,7 +46,7 @@ async function fetchArticle(u) {
       .filter((t) => t.length > 40);
     let text = paras.join("\n");
     if (text.length < 400) text = decode(body.replace(/<[^>]+>/g, " ")).replace(/\s+/g, " ").trim();
-    return { title, text: [desc, text].filter(Boolean).join("\n").slice(0, 12000), status: 200 };
+    return { title, text: [desc, text].filter(Boolean).join("\n").slice(0, 7000), status: 200 };
   } catch {
     return { title: "", text: "", status: 0 };
   } finally { clearTimeout(timer); }
@@ -78,35 +78,51 @@ verdict는 다음 중 하나: noise(노이즈), short_bad(단기 악재), short_
 아래 JSON 하나만 출력한다:
 {"verdict":"...","head":"사용자의 산 이유와 연결해 결론을 1~2문장으로","facts":["기사에 나온 사실 2~3개"],"why":["판정 근거 2~3개, 어느 산 이유를 건드리는지"],"against":["이 판정이 틀릴 수 있는 이유 1~2개"],"watch":["다시 점검할 신호 2~3개"],"confidence":"low|medium|high"}`;
 
-async function callGemini(key, prompt) {
-  let lastErr = "";
+async function callGemini(key, prompt, deadline) {
+  const errs = [];
   for (const model of MODELS) {
+    const left = deadline - Date.now();
+    if (left < 4000) { errs.push(`${model}:no_time`); break; }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), Math.min(left - 1000, 28000));
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: "POST",
+        method: "POST", signal: ctrl.signal,
         headers: { "content-type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 1400 },
+          generationConfig: { temperature: 0.2, responseMimeType: "application/json", maxOutputTokens: 2048 },
         }),
       });
-      if (!r.ok) { lastErr = `${model}:${r.status}`; continue; }
+      if (!r.ok) { errs.push(`${model}:${r.status}:${(await r.text()).slice(0, 120)}`); continue; }
       const j = await r.json();
-      const out = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-      const parsed = JSON.parse(out.replace(/^```(?:json)?|```$/g, "").trim());
+      const out = (j.candidates?.[0]?.content?.parts || []).filter((p) => !p.thought).map((p) => p.text || "").join("");
+      const m = out.match(/\{[\s\S]*\}/);
+      const parsed = JSON.parse(m ? m[0] : out);
       return { parsed, model };
-    } catch (e) { lastErr = `${model}:${e.message}`; }
+    } catch (e) { errs.push(`${model}:${e.name === "AbortError" ? "timeout" : e.message}`); }
+    finally { clearTimeout(timer); }
   }
-  throw new Error(lastErr || "gemini_failed");
+  throw new Error(errs.join(" | ") || "gemini_failed");
 }
 
 const arr = (x, n) => (Array.isArray(x) ? x : x ? [x] : []).map((s) => String(s).slice(0, 400)).filter(Boolean).slice(0, n);
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "method" });
   const key = process.env.GEMINI_API_KEY;
+  /* 진단: GET /api/judge?diag=1 -> 키 등록 여부와 사용 가능한 flash 모델 이름 (키 값은 노출하지 않음) */
+  if (req.method === "GET" && req.query?.diag) {
+    if (!key) return res.status(200).json({ key: false });
+    try {
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
+      const j = await r.json();
+      return res.status(200).json({ key: true, status: r.status, models: (j.models || []).map((m) => m.name).filter((n) => /flash/.test(n)), error: j.error?.message });
+    } catch (e) { return res.status(200).json({ key: true, error: e.message }); }
+  }
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "method" });
   if (!key) return res.status(200).json({ ok: false, error: "nokey" });
+  const deadline = Date.now() + 52000;
   let body = req.body;
   if (typeof body === "string") { try { body = JSON.parse(body); } catch { body = {}; } }
   const u = safeUrl(body?.url);
@@ -117,7 +133,7 @@ export default async function handler(req, res) {
 
   const art = await fetchArticle(u);
   try {
-    const { parsed, model } = await callGemini(key, PROMPT({ ticker, thesis, title: art.title, text: art.text, url: u.href, en }));
+    const { parsed, model } = await callGemini(key, PROMPT({ ticker, thesis, title: art.title, text: art.text, url: u.href, en }), deadline);
     const verdict = VERDICTS.includes(parsed.verdict) ? parsed.verdict : "mixed";
     return res.status(200).json({
       ok: true, model,
