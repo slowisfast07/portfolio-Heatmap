@@ -5,7 +5,7 @@
 
 export const config = { maxDuration: 60 };
 
-const MODELS = ["gemini-flash-latest", "gemini-flash-lite-latest", "gemini-2.5-flash", "gemini-2.5-flash-lite"];
+const MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 const VERDICTS = ["noise", "short_bad", "short_bad_long_good", "long_bad", "thesis_broken", "good", "mixed", "unverifiable"];
 
 /* 내부망·로컬 주소로의 요청 차단 (SSRF 방지) */
@@ -36,7 +36,11 @@ async function fetchArticle(u) {
     });
     if (!r.ok) return { title: "", text: "", status: r.status };
     const html = (await r.text()).slice(0, 600000);
-    const meta = (p) => { const m = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]+content=["']([^"']+)`, "i")); return m ? decode(m[1]) : ""; };
+    const meta = (p) => {
+      const tag = html.match(new RegExp(`<meta[^>]+(?:property|name)=["']${p}["'][^>]*>`, "i"));
+      const m = tag && tag[0].match(/content=(?:"([^"]*)"|'([^']*)')/i);
+      return m ? decode(m[1] ?? m[2] ?? "").trim() : "";
+    };
     const tm = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
     const title = meta("og:title") || (tm ? decode(tm[1]).trim() : "");
     const desc = meta("og:description") || meta("description");
