@@ -2,6 +2,7 @@ import React, { useState, useMemo } from "react";
 import LENS_DEMO_KO from "./lensDemo.json";
 import LENS_DEMO_EN from "./lensDemo.en.json";
 import { isEN } from "./i18n.js";
+import { priceVariant, priceText } from "./price.js";
 import { thesisHint } from "./thesisHints.js";
 const LENS_DEMO = isEN() ? LENS_DEMO_EN : LENS_DEMO_KO;
 
@@ -232,47 +233,82 @@ function LensRow({ th, h, open, onToggle, onUpdate, track, submitFeedback }) {
 }
 
 function Preorder({ th, track, submitFeedback, where = "bottom", ticker = "", thesis = "" }) {
+  const en = isEN();
+  const price = useMemo(() => priceVariant(), []);
+  const pt = priceText(price);
   const [email, setEmail] = useState("");
   const [tickers, setTickers] = useState("");
   const [agree, setAgree] = useState(false);
   const [state, setState] = useState(() => { try { return localStorage.getItem("ph_preorder_done") ? "done" : "idle"; } catch { return "idle"; } });
+  const [opened, setOpened] = useState(() => { try { return !!localStorage.getItem("ph_price_clicked"); } catch { return false; } });
   const touched = React.useRef(false);
-  const touch = () => { if (!touched.current) { touched.current = true; track("preorder_click", { from: "lens", where }); } };
+  React.useEffect(() => { if (state !== "done") track("price_view", { price, where }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const touch = () => { if (!touched.current) { touched.current = true; track("preorder_click", { from: "lens", where, price }); } };
+  const start = () => {
+    track("price_click", { price, where });
+    try { localStorage.setItem("ph_price_clicked", "1"); } catch { /* ignore */ }
+    setOpened(true);
+    setTimeout(() => document.querySelector(`#preorder-${where} input[type=email]`)?.focus(), 80);
+  };
   const submit = async () => {
     touch();
     if (!/^\S+@\S+\.\S+$/.test(email) || !agree) { setState("invalid"); return; }
     setState("sending");
     let channel = ""; try { channel = new URLSearchParams(window.location.search).get("from") || ""; } catch { /* ignore */ }
-    const r = await submitFeedback({ type: "preorder", message: `악재 판독기 베타 사전등록 (첫 한 달 무료 → 월 9,900원 예정) · 관심 종목: ${tickers || "-"}`, email, meta: { from: "lens_preorder", where, channel, tickers, opened_ticker: ticker, thesis, plan: "first_month_free_then_9900" } });
-    track("preorder_submit", { ok: r.ok, where, has_tickers: !!tickers.trim() });
+    const r = await submitFeedback({ type: "preorder", message: `악재 판독기 베타 사전등록 (첫 한 달 무료 → 월 ${price.toLocaleString("ko-KR")}원 제시) · 관심 종목: ${tickers || "-"}`, email, meta: { from: "lens_preorder", where, channel, tickers, opened_ticker: ticker, thesis, price, plan: `first_month_free_then_${price}` } });
+    track("preorder_submit", { ok: r.ok, where, price, has_tickers: !!tickers.trim() });
     if (r.ok) { try { localStorage.setItem("ph_preorder_done", "1"); } catch { /* ignore */ } }
     setState(r.ok ? "done" : "fail");
   };
   const inp = { background: th.inputBg, border: `1px solid ${th.border}`, color: th.text, borderRadius: 10, padding: "11px 12px", fontSize: 14, fontFamily: "inherit" };
+  const T = en ? {
+    badge: "Beta", title: "Get this for your own stocks, every morning",
+    desc: `Your holdings are checked every morning and only the news that shakes your thesis is sent. Planned price: ${pt}.`,
+    cta: `Start for ${pt}`, sub: "First month free if you join now",
+    note: "Payments aren't open yet. Leave your email and you'll be first in when it launches, with the first month free.",
+    done: "You're in. We'll let you know first when it launches. The first month is free.",
+  } : {
+    badge: "베타", title: "이런 분석, 내 종목으로 매일 받아보고 싶다면",
+    desc: `보유 종목을 매일 아침 점검해, 내 투자 근거를 흔드는 뉴스만 골라 보내 드려요. 정식 가격은 ${pt} 예정이에요.`,
+    cta: `${pt}으로 시작하기`, sub: "지금 시작하면 첫 한 달은 무료",
+    note: "아직 결제는 열리지 않았어요. 이메일을 남겨 주시면 출시 때 가장 먼저, 첫 한 달 무료로 열어 드려요.",
+    done: "등록됐어요. 정식 출시되면 가장 먼저 알려 드릴게요. 첫 한 달은 무료예요.",
+  };
   return (
     <div id={`preorder-${where}`} style={{ marginTop: 14, borderRadius: 16, border: `1px solid ${th.border}`, background: th.panel }}>
       <div style={{ borderRadius: 16, padding: "18px 20px" }}>
         {state === "done" ? (
-          <div style={{ fontSize: 14, color: LENS_COLORS.ok, fontWeight: 700, lineHeight: 1.5 }}>등록됐어요. 정식 출시되면 가장 먼저 쓰실 수 있게 알려드릴게요. 첫 한 달은 무료예요.</div>
+          <div style={{ fontSize: 14, color: th.text, fontWeight: 600, lineHeight: 1.5 }}>{T.done}</div>
         ) : (
           <>
-            <div style={{ display: "inline-block", fontSize: 11.5, fontWeight: 600, color: th.textDim, background: th.panelAlt, borderRadius: 999, padding: "3px 10px", marginBottom: 10 }}>베타 · 지금 남기면 첫 한 달 무료</div>
-            <div style={{ fontSize: 17, fontWeight: 600, color: th.text, lineHeight: 1.35 }}>이런 분석, 내 종목으로 매일 받아보고 싶다면</div>
-            <div style={{ fontSize: 13, color: th.textDim, marginTop: 5, lineHeight: 1.55 }}>지금은 베타예요. 이메일을 남겨 주시면 정식 버전이 나왔을 때 가장 먼저 쓰실 수 있게 해드려요. 지금 남기시면 첫 한 달 무료, 이후 월 9,900원 예정이에요.</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-              <input value={tickers} onChange={(e) => setTickers(e.target.value)} onFocus={touch} placeholder="관심 종목 (선택, 예: TSLA, 삼성전자)" style={inp} />
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onFocus={touch} placeholder="이메일 주소" style={{ ...inp, flex: 1, minWidth: 200 }} />
-                <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending"}
-                  style={{ background: th.accent, color: th.onAccent, border: "none", padding: "11px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "먼저 써보기"}</button>
+            <div style={{ display: "inline-block", fontSize: 11.5, fontWeight: 600, color: th.textDim, background: th.panelAlt, borderRadius: 999, padding: "3px 10px", marginBottom: 10 }}>{T.badge}</div>
+            <div style={{ fontSize: 17, fontWeight: 600, color: th.text, lineHeight: 1.35 }}>{T.title}</div>
+            <div style={{ fontSize: 13, color: th.textDim, marginTop: 5, lineHeight: 1.55 }}>{T.desc}</div>
+            {!opened ? (
+              <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginTop: 14 }}>
+                <button className="ph-btn ph-primary" onClick={start}
+                  style={{ background: th.accent, color: th.onAccent, border: "none", padding: "12px 22px", borderRadius: 9999, fontWeight: 600, fontSize: 14.5, cursor: "pointer" }}>{T.cta}</button>
+                <span style={{ fontSize: 12.5, color: th.textDim }}>{T.sub}</span>
               </div>
-            </div>
-            <label style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 8, fontSize: 11.5, color: th.textDim, cursor: "pointer", lineHeight: 1.5 }}>
-              <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); touch(); }} style={{ marginTop: 2 }} />
-              출시 알림과 베타 안내를 위한 이메일·종목 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.
-            </label>
-            {state === "invalid" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>이메일 주소와 동의 체크를 확인해 주세요.</div>}
-            {state === "fail" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>전송에 실패했어요. 잠시 후 다시 시도해 주세요.</div>}
+            ) : (
+              <>
+                <div style={{ fontSize: 13, color: th.text, background: th.panelAlt, borderRadius: 10, padding: "10px 12px", marginTop: 12, lineHeight: 1.55 }}>{T.note}</div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 10 }}>
+                  <input value={tickers} onChange={(e) => setTickers(e.target.value)} onFocus={touch} placeholder="관심 종목 (선택, 예: TSLA, 삼성전자)" style={inp} />
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                    <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} onFocus={touch} placeholder="이메일 주소" style={{ ...inp, flex: 1, minWidth: 200 }} />
+                    <button className="ph-btn ph-primary" onClick={submit} disabled={state === "sending"}
+                      style={{ background: th.accent, color: th.onAccent, border: "none", padding: "11px 20px", borderRadius: 9999, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>{state === "sending" ? "보내는 중…" : "먼저 써보기"}</button>
+                  </div>
+                </div>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 8, fontSize: 11.5, color: th.textDim, cursor: "pointer", lineHeight: 1.5 }}>
+                  <input type="checkbox" checked={agree} onChange={(e) => { setAgree(e.target.checked); touch(); }} style={{ marginTop: 2 }} />
+                  출시 알림과 베타 안내를 위한 이메일·종목 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.
+                </label>
+                {state === "invalid" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>이메일 주소와 동의 체크를 확인해 주세요.</div>}
+                {state === "fail" && <div style={{ fontSize: 12, color: LENS_COLORS.risk, marginTop: 6 }}>전송에 실패했어요. 잠시 후 다시 시도해 주세요.</div>}
+              </>
+            )}
           </>
         )}
       </div>
@@ -291,7 +327,7 @@ function StickyCta({ th, track }) {
   const go = () => {
     track("preorder_sticky_click", {});
     const el = document.getElementById("preorder-row");
-    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => el.querySelector("input[type=email]")?.focus(), 450); }
+    if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => (el.querySelector("input[type=email]") || el.querySelector("button.ph-primary"))?.focus({ preventScroll: true }), 450); }
   };
   return (
     <div style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: narrow ? 78 : 22, zIndex: 9000, width: narrow ? "calc(100% - 24px)" : "auto", maxWidth: 640 }}>

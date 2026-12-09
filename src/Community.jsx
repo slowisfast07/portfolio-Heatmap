@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase, supabaseEnabled } from "./supabase.js";
+import { priceVariant, priceText } from "./price.js";
+import { isEN } from "./i18n.js";
 
 /* ------------------------------------------------------------------ *
  *  커뮤니티: ① 뉴스 링크 판독 요청 + 공개 아카이브  ② 공개 의견 게시판   *
@@ -10,7 +12,7 @@ const VERDICT = {
   noise: ["노이즈", "#7C8696"], st_good: ["단기 호재", "#4C9BE8"], st_bad: ["단기 악재", "#B07CE8"],
   ok: ["단기 악재·장기 호재", "#22C57B"], lt_good: ["장기 호재", "#14A061"], amb: ["혼조·관찰", "#F5C142"], risk: ["장기 악재", "#E84C3C"],
 };
-const PAY = { yes: ["월 9,900원이면 쓸래요", "#22C57B"], maybe: ["가격에 따라 고민", "#F5C142"], no: ["돈 내고는 안 써요", "#7C8696"] };
+const PAY = { yes: ["", "#22C57B"], maybe: ["가격에 따라 고민", "#F5C142"], no: ["돈 내고는 안 써요", "#7C8696"] };
 
 const channel = () => { try { return new URLSearchParams(window.location.search).get("from") || ""; } catch { return ""; } };
 const ago = (iso) => {
@@ -145,6 +147,7 @@ export function NewsCheck({ th, track, Panel }) {
 }
 
 export function Comments({ th, track, Panel }) {
+  const price = React.useMemo(() => priceVariant(), []);
   const [rows, reload, err] = useTable("comments", 50);
   const [nick, setNick] = useState("");
   const [body, setBody] = useState("");
@@ -154,7 +157,7 @@ export function Comments({ th, track, Panel }) {
     if (body.trim().length < 2) { setState("invalid"); return; }
     setState("sending");
     const { error } = await supabase.from("comments").insert({ nickname: nick.trim() || "익명", body: body.trim(), pay: pay || null, channel: channel() || null });
-    track("comment_submit", { ok: !error, pay: pay || "none", len: body.trim().length });
+    track("comment_submit", { ok: !error, pay: pay || "none", price, len: body.trim().length });
     if (error) { setState("fail"); return; }
     setBody(""); setPay(""); setState("done"); reload();
   };
@@ -164,12 +167,12 @@ export function Comments({ th, track, Panel }) {
     <Panel th={th} title="이 판독기, 솔직하게 평가해 주세요" sub="남긴 의견은 모두에게 공개돼요. 아직 만드는 중이라 쓴소리가 제일 도움이 돼요">
       <div style={{ borderRadius: 16, border: `1px solid ${th.border}` }}>
         <div style={{ borderRadius: 16, padding: "16px 18px", display: "grid", gap: 8 }}>
-          <div style={{ fontSize: 13, fontWeight: 700, color: th.text }}>월 9,900원이라면?</div>
+          <div style={{ fontSize: 13, fontWeight: 600, color: th.text }}>{isEN() ? `Would you pay ${priceText(price)}?` : `${priceText(price)}이라면?`}</div>
           <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
             {Object.entries(PAY).map(([k, [label, c]]) => (
-              <button key={k} className="ph-btn" onClick={() => { setPay(pay === k ? "" : k); track("comment_pay_pick", { pay: k }); }}
+              <button key={k} className="ph-btn" onClick={() => { setPay(pay === k ? "" : k); track("comment_pay_pick", { pay: k, price }); }}
                 style={{ border: `1px solid ${pay === k ? th.text : th.border}`, background: pay === k ? th.panelAlt : "transparent", color: th.text, borderRadius: 999, padding: "6px 13px", fontSize: 12.5, fontWeight: pay === k ? 600 : 400, cursor: "pointer" }}>
-                {label}{counts[k] ? ` · ${counts[k]}` : ""}
+                {k === "yes" ? (isEN() ? "Yes, I'd pay" : `${priceText(price)}이면 쓸래요`) : label}
               </button>
             ))}
           </div>
