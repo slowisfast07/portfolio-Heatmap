@@ -3,6 +3,7 @@ import ReactDOM from "react-dom/client";
 import { inject } from "@vercel/analytics";
 import posthog from "posthog-js";
 import App from "./App.jsx";
+import Lens from "./Lens.jsx";
 import "./index.css";
 import { initI18n } from "./i18n.js";
 
@@ -24,10 +25,14 @@ if (PH_KEY) {
   if (typeof window !== "undefined") window.posthog = posthog; // so track() in App.jsx can forward events
 }
 
-initI18n();
+/* 화면 고르기: 기본은 🚨 악재 판독기 하나만. 히트맵은 ?view=heatmap 또는 /heatmap 으로만 */
+const q = new URLSearchParams(window.location.search);
+const showHeatmap = q.get("view") === "heatmap" || window.location.pathname.startsWith("/heatmap");
+
+if (showHeatmap) initI18n();
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <App />
+    {showHeatmap ? <App /> : <Lens />}
   </React.StrictMode>
 );
