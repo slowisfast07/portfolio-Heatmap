@@ -38,7 +38,7 @@ const TXT = {
   ko: {
     brand: "🚨 악재 판독기",
     h1: "🚨 악재 판독기",
-    sub: "뉴스 링크와 내가 이 종목을 산 이유를 넣으면, 그 뉴스가 진짜 악재인지 그냥 노이즈인지 판독해 드려요.",
+    sub: "뉴스 링크와 내가 이 종목을 산 이유를 넣으면, 그 뉴스가 진짜 악재인지 그냥 노이즈인지 판독해 드려요. 단타 신호가 아니라, 오래 들고 갈 종목을 뉴스 한 줄에 팔지 않게 돕는 장기 투자자용이에요.",
     drop: "판독할 뉴스 링크를 붙여넣으세요",
     p1a: "이 뉴스가", tkPh: "종목 (예: BTC)", p1b: "에 투자한 나의 근거를 깨는지 판독해 주세요.",
     thPh: "내가 이 종목을 산 이유 (예: 누구도 위조할 수 없는 시스템의 신뢰성)",
@@ -71,7 +71,7 @@ const TXT = {
   en: {
     brand: "🚨 Bad News Checker",
     h1: "🚨 Bad News Checker",
-    sub: "Paste a news link and why you bought the stock. We tell you if it's real bad news or just noise.",
+    sub: "Paste a news link and why you bought the stock. We tell you if it's real bad news or just noise. Built for long-term holders, not day traders.",
     drop: "Paste the news link to check",
     p1a: "Check whether this news breaks my reason for owning", tkPh: "ticker (e.g. BTC)", p1b: ".",
     thPh: "Why I bought it (e.g. a trust system no one can forge)",
