@@ -5,7 +5,8 @@
 
 export const config = { maxDuration: 60 };
 
-const MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
+// 2.5-flash-lite는 404(종료)로 제외. 경량 모델이 503(과부하)이면 잠깐 쉬고 한 번 더 시도한 뒤 다음 모델로.
+const MODELS = ["gemini-flash-lite-latest", "gemini-flash-lite-latest", "gemini-flash-latest", "gemini-2.5-flash"];
 const VERDICTS = ["noise", "short_bad", "short_bad_long_good", "long_bad", "thesis_broken", "good", "mixed", "unverifiable"];
 
 /* 내부망·로컬 주소로의 요청 차단 (SSRF 방지) */
@@ -84,11 +85,12 @@ verdict는 다음 중 하나: noise(노이즈), short_bad(단기 악재), short_
 
 async function callGemini(key, prompt, deadline) {
   const errs = [];
-  for (const model of MODELS) {
+  for (const [i, model] of MODELS.entries()) {
+    if (i > 0 && /:503:/.test(errs[errs.length - 1] || "")) await new Promise((r) => setTimeout(r, 1500));
     const left = deadline - Date.now();
     if (left < 4000) { errs.push(`${model}:no_time`); break; }
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), Math.min(left - 1000, 28000));
+    const timer = setTimeout(() => ctrl.abort(), Math.min(left - 1000, 20000));
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", signal: ctrl.signal,
