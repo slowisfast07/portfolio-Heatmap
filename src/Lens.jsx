@@ -58,10 +58,10 @@ const TXT = {
     vNote: "판정은 매도·매수 신호가 아니에요. '장기 악재'는 내가 적은 산 이유가 흔들릴 수 있으니 아래 근거와 반대 근거를 직접 다시 점검해 보라는 뜻이에요. 판정이 내 생각과 다르면, 반대 근거부터 읽어 보세요.",
     disc: "투자 근거를 기준으로 뉴스를 정리한 참고 정보이며, 매수·매도 권유나 투자 자문이 아닙니다. 원문을 꼭 확인하세요.",
     pT: "내 종목 뉴스, 매일 아침 이렇게 받아보기",
-    pD: (pt) => `보유 종목의 뉴스를 매일 아침 판독해, 내 투자 근거를 흔드는 것만 골라 보내 드려요. 정식 가격은 ${pt} 예정이에요.`,
-    pBtn: (pt) => `${pt}으로 시작하기`, pFree: "지금 시작하면 첫 한 달 무료",
+    pD: (pt) => `보유 종목의 뉴스를 매일 아침 판독해, 내 투자 근거를 흔드는 것만 골라 보내 드려요. 정식 가격은 ${pt} 예정이에요. 아래에 이메일을 남기면 베타가 열릴 때 가장 먼저 알림을 보내 드리고, 첫 한 달은 무료로 열어 드려요.`,
+    pBtn: (pt) => `${pt}으로 시작하기`, pFree: "이메일만 남기면 베타 출시 알림 + 첫 한 달 무료",
     pMsg: "아직 결제는 열리지 않았어요. 이메일을 남겨 주시면 출시 때 가장 먼저, 첫 한 달 무료로 열어 드려요.",
-    email: "이메일 주소", send: "먼저 써보기", sending: "보내는 중…",
+    email: "이메일 주소", send: "베타 출시 알림 받기", sending: "보내는 중…",
     agree: "출시 알림과 판독 결과 발송을 위한 이메일 수집에 동의합니다. 지금은 결제가 없으며, 유료 전환 시 별도로 동의를 받습니다.",
     bad: "이메일 주소와 동의 체크를 확인해 주세요.", fail: "전송에 실패했어요. 잠시 후 다시 시도해 주세요.",
     done: "등록됐어요. 정식 출시되면 가장 먼저 알려 드릴게요. 첫 한 달은 무료예요.",
@@ -92,10 +92,10 @@ const TXT = {
     vNote: "A verdict is not a buy or sell signal. 'Long-term bad' means your reason for owning may be shaken, so re-check the reasons and counterpoints below yourself.",
     disc: "Reference information organized around your thesis. Not a buy/sell recommendation or investment advice. Always read the original.",
     pT: "Get this for your own stocks, every morning",
-    pD: (pt) => `Every morning your holdings' news is checked and only what shakes your thesis is sent. Planned price: ${pt}.`,
-    pBtn: (pt) => `Start for ${pt}`, pFree: "First month free if you join now",
+    pD: (pt) => `Every morning your holdings' news is checked and only what shakes your thesis is sent. Planned price: ${pt}. Leave your email below and we'll notify you first when the beta opens, with the first month free.`,
+    pBtn: (pt) => `Start for ${pt}`, pFree: "Leave your email: beta launch alert + first month free",
     pMsg: "Payments aren't open yet. Leave your email and you'll be first in at launch, with the first month free.",
-    email: "Email address", send: "Get early access", sending: "Sending…",
+    email: "Email address", send: "Notify me at beta launch", sending: "Sending…",
     agree: "I agree to share my email for launch updates and check results. No payment now; we'll ask again before any paid plan.",
     bad: "Please check your email and the consent box.", fail: "Couldn't send. Please try again shortly.",
     done: "You're in. We'll tell you first when it launches. The first month is free.",
@@ -110,7 +110,7 @@ const EXAMPLE = {
     ticker: "BTC",
     thesis: "탈중앙화된 자산으로서 강력한 신뢰 체계와 시스템이 구축되어 있다는 점. 누구도 위조하거나 빼앗을 수 없다는 '시스템의 신뢰성'이 가장 중요한 투자 근거다.",
     verdict: ["v-red", "🔴 투자 근거 훼손 가능 · 장기 악재"],
-    head: "내가 산 가장 중요한 이유인 '시스템의 신뢰성'을 정면으로 건드리는 뉴스예요. 당장 뚫린 것은 아니지만 불확실성이 커져 손익비가 크게 나빠졌어요.",
+    head: "내가 산 가장 중요한 이유인 '시스템의 신뢰성'과 직접 관련된 위협이에요. 다만 아직 실제로 뚫린 것은 아니어서, 근거가 깨졌다기보다 업그레이드 합의가 이뤄지는지 지켜봐야 하는 단계예요.",
     why: [
       "기사에 따르면 정부 경고는 충분히 강력한 양자컴퓨터가 공개키에서 개인키를 역산해 코인을 통제할 수 있다고 봤어요. 소유권을 증명하는 서명 암호는 '누구도 빼앗을 수 없다'는 내 근거 그 자체예요.",
       "이 우려로 비트코인은 이달 초 하루에 10% 넘게 떨어졌어요. 시장도 단순 노이즈로 보지 않았다는 뜻이에요.",
@@ -130,7 +130,7 @@ const EXAMPLE = {
     ticker: "BTC",
     thesis: "A decentralized asset with a strong, trustless system. The core reason I own it: no one can forge or seize it — the system itself is trustworthy.",
     verdict: ["v-red", "🔴 Thesis at risk · long-term bad"],
-    head: "This hits the single most important reason you own it: trust in the system. Nothing is broken today, but uncertainty went up and the risk/reward got much worse.",
+    head: "This is a threat to your single most important reason for owning it: trust in the system. Nothing is broken yet, so rather than a broken thesis, it is something to watch until an upgrade is agreed.",
     why: [
       "Per the article, a government warning said a powerful enough quantum computer could work back from a public key to the private key that controls the coins. Signature security is your thesis itself.",
       "Bitcoin fell more than 10% in a single day earlier this month on that concern, so the market didn't treat it as noise either.",
@@ -270,7 +270,7 @@ export default function Lens() {
     setUrl(EX_URL); setTicker(ex.ticker); setThesis(ex.thesis); setErr(""); setOut(null);
     track("lens_example_fill");
   };
-  const isExample = url.trim() === EX_URL;
+  const isExample = url.trim() === EX_URL && thesis.trim() === ex.thesis && ticker.trim() === ex.ticker; /* 예시를 고쳐 넣으면 실제 AI로 판독 */
   const run = async () => {
     setErr("");
     if (!/^https?:\/\/\S+/.test(url.trim()) || !thesis.trim()) { setErr(t.need); return; }
@@ -279,7 +279,7 @@ export default function Lens() {
     const done = () => { setBusy(false); setTimeout(() => outRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 60); };
     if (isExample) {
       await new Promise((r) => setTimeout(r, 1400));
-      setRes({ verdict: "thesis_broken", head: ex.head, title: "", url: EX_URL, thesis: ex.thesis, why: ex.why, against: ex.against, watch: ex.watch });
+      setRes({ verdict: "mixed", head: ex.head, title: "", url: EX_URL, thesis: ex.thesis, why: ex.why, against: ex.against, watch: ex.watch });
       setOut("report"); done(); return;
     }
     /* 요청은 항상 기록(판독 데이터 누적), 판독은 AI로 즉시 시도 */
