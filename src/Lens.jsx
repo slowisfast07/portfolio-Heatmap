@@ -55,6 +55,7 @@ const TXT = {
     srcLabel: "원문 기사 보기 ↗",
     sFacts: "기사에 나온 사실", noBody: "기사 본문을 가져오지 못해 제목 위주로 판단했어요. 원문을 꼭 확인하세요.", ai: "입력한 뉴스 링크와 산 이유는 AI 판독을 위해 Google Gemini로 전송돼요. 개인정보는 넣지 마세요.",
     sThesis: "내가 산 이유", sWhy: "근거", sAgainst: "반대 근거", sWatch: "다시 점검할 신호",
+    vNote: "판정은 매도·매수 신호가 아니에요. '장기 악재'는 내가 적은 산 이유가 흔들릴 수 있으니 아래 근거와 반대 근거를 직접 다시 점검해 보라는 뜻이에요. 판정이 내 생각과 다르면, 반대 근거부터 읽어 보세요.",
     disc: "투자 근거를 기준으로 뉴스를 정리한 참고 정보이며, 매수·매도 권유나 투자 자문이 아닙니다. 원문을 꼭 확인하세요.",
     pT: "내 종목 뉴스, 매일 아침 이렇게 받아보기",
     pD: (pt) => `보유 종목의 뉴스를 매일 아침 판독해, 내 투자 근거를 흔드는 것만 골라 보내 드려요. 정식 가격은 ${pt} 예정이에요.`,
@@ -88,6 +89,7 @@ const TXT = {
     srcLabel: "Read the original article ↗",
     sFacts: "Facts from the article", noBody: "Couldn't read the article body, so this leans on the headline. Please read the original.", ai: "Your link and thesis are sent to Google Gemini for the AI check. Don't include personal info.",
     sThesis: "Why I bought it", sWhy: "Why", sAgainst: "Counterpoint", sWatch: "Signals to recheck",
+    vNote: "A verdict is not a buy or sell signal. 'Long-term bad' means your reason for owning may be shaken, so re-check the reasons and counterpoints below yourself.",
     disc: "Reference information organized around your thesis. Not a buy/sell recommendation or investment advice. Always read the original.",
     pT: "Get this for your own stocks, every morning",
     pD: (pt) => `Every morning your holdings' news is checked and only what shakes your thesis is sent. Planned price: ${pt}.`,
@@ -234,6 +236,7 @@ function Report({ r, t, en }) {
       <span className={`vchip ${v[0]}`}>{en ? v[2] : v[1]}</span>
       {r.confidence && <span className="vchip v-gray" style={{ marginLeft: 6 }}>{CONF[r.confidence]?.[en ? 1 : 0]}</span>}
       <div className="rh">{r.head}</div>
+      <div className="disc" style={{ marginTop: 6 }}>{t.vNote}</div>
       <a className="src" href={r.url} target="_blank" rel="noopener noreferrer" onClick={() => track("lens_source_click")}>{r.title ? `${r.title} ↗` : t.srcLabel}</a>
       {r.fetched === false && <div className="disc" style={{ marginTop: 8 }}>{t.noBody}</div>}
       <div className="rs"><h4>{t.sThesis}</h4><p>{r.thesis}</p></div>
