@@ -232,7 +232,7 @@ const THEME_MAP = {
 };
 
 /* curated dividend-yield(%) fallback for well-known tickers — used when the AI estimate
-   (which needs ANTHROPIC_API_KEY) is unavailable or fails, so the feature still works
+   (which needs GEMINI_API_KEY) is unavailable or fails, so the feature still works
    without an API key configured. Approximate TTM yields; users can always correct manually. */
 const DIV_YIELD_MAP = {
   AAPL: 0.4, MSFT: 0.7, GOOGL: 0.4, GOOG: 0.4, AMZN: 0, META: 0.3, NVDA: 0.03, TSLA: 0,
@@ -443,7 +443,7 @@ async function fetchStocks(symbols) {
   return out;
 }
 /* AI theme classification — deploy build calls the /api/classify backend.
-   (Backend needs env ANTHROPIC_API_KEY; without it returns null and we fall back.) */
+   (Backend needs env GEMINI_API_KEY; without it returns null and we fall back.) */
 async function classifyTicker(symbol, name) {
   try {
     const r = await fetch(`/api/classify?symbol=${encodeURIComponent(symbol)}&name=${encodeURIComponent(name || "")}`);
@@ -454,7 +454,7 @@ async function classifyTicker(symbol, name) {
 
 /* AI estimate of a ticker's TTM dividend yield (%) — lets the user skip manually
    looking up and typing in 배당률 for every holding. Deploy build calls /api/classify?mode=div.
-   If that's unavailable (no ANTHROPIC_API_KEY configured, or the call fails), we fall back to
+   If that's unavailable (no GEMINI_API_KEY configured, or the call fails), we fall back to
    a curated static table for well-known tickers so the feature still works without an API key. */
 async function fetchDividendYield(symbol, name) {
   try {
@@ -466,7 +466,7 @@ async function fetchDividendYield(symbol, name) {
   return null;
 }
 
-/* Screenshot -> holdings via Claude vision. Deploy build POSTs to /api/parse. */
+/* Screenshot -> holdings via Gemini vision. Deploy build POSTs to /api/parse. */
 async function parseScreenshot(image, media_type) {
   try {
     const r = await fetch("/api/parse", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ image, media_type }) });
@@ -807,6 +807,8 @@ export default function App() {
     const t = setInterval(() => { setMarketSession(usMarketSession()); setKrSession(krMarketSession()); }, 30000);
     return () => clearInterval(t);
   }, []);
+  /* 히트맵 뷰(/heatmap, /?view=heatmap)에서는 탭 제목도 히트맵으로 (index.html의 기본 제목은 악재 판독기) */
+  useEffect(() => { document.title = "나만의 포트폴리오 히트맵"; }, []);
   const [savedAt, setSavedAt] = useState(null);
   const [hydrated, setHydrated] = useState(false);
 
@@ -2394,7 +2396,7 @@ function ImportPanel({ th, onImport }) {
     try {
       const data = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.onerror = rej; r.readAsDataURL(file); });
       const rows = await parseScreenshot(data, file.type || "image/png");
-      if (!rows.length) { setMsg("종목을 찾지 못했어요. (배포본은 ANTHROPIC_API_KEY 설정이 필요해요)"); }
+      if (!rows.length) { setMsg("종목을 찾지 못했어요. (배포본은 GEMINI_API_KEY 설정이 필요해요)"); }
       else { const n = onImport(rows); setMsg(`${n}개 종목을 가져왔어요.`); }
     } catch { setMsg("분석에 실패했어요. 다시 시도해 주세요."); }
     setBusy(false);
@@ -2431,7 +2433,7 @@ function ImportPanel({ th, onImport }) {
           </label>
           <p style={{ fontSize: 11.5, color: th.textFaint, marginTop: 8, lineHeight: 1.6 }}>
             증권사 앱 보유종목 화면을 캡처해서 올리면 AI가 티커·수량·평단가를 읽어 자동 입력해요.
-            배포본에서는 <b style={{ color: th.textDim }}>ANTHROPIC_API_KEY</b> 등록이 필요합니다(미리보기는 바로 동작).
+            배포본에서는 <b style={{ color: th.textDim }}>GEMINI_API_KEY</b> 등록이 필요합니다(미리보기는 바로 동작).
           </p>
         </div>
       )}
@@ -2826,7 +2828,8 @@ function LegalContent({ th }) {
       <div style={{ fontSize: 14, fontWeight: 600, color: th.text, margin: "4px 0 6px" }}>서비스 이용약관 (요약)</div>
       <p style={{ margin: "0 0 14px" }}>· 본 서비스는 보유 자산을 직접 입력·관리해 한눈에 보여주는 <b style={{ color: th.text }}>개인용 포트폴리오 시각화 도구</b>입니다.<br />· 표시되는 시세·지표는 외부 데이터(야후 파이낸스 등)를 기반으로 하며, <b style={{ color: th.text }}>지연·오차가 있을 수 있습니다.</b><br />· 본 서비스는 <b style={{ color: th.text }}>투자 자문·권유가 아니며</b>, 모든 투자 판단과 책임은 이용자 본인에게 있습니다.<br />· 서비스는 사전 고지 후 변경·중단될 수 있습니다.</p>
       <div style={{ fontSize: 14, fontWeight: 600, color: th.text, margin: "4px 0 6px" }}>개인정보 처리방침 (요약)</div>
-      <p style={{ margin: "0 0 14px" }}>· 수집 항목: 이메일·이름(계정), 그리고 이용자가 입력한 보유 종목·수량·평단가 등 <b style={{ color: th.text }}>포트폴리오 데이터</b>.<br />· 이용 목적: 로그인 인증과 기기 간 동기화 제공.<br />· 보관: 클라우드 동기화 사용 시 Supabase에 저장되며, <b style={{ color: th.text }}>본인만 접근 가능</b>하도록 행 단위 보안(RLS)이 적용됩니다. 미사용 시 데이터는 이 기기에만 저장됩니다.<br />· 삭제: 로그아웃·회원 탈퇴 또는 데이터 초기화로 언제든 삭제할 수 있습니다.<br />· 제3자에게 판매·공유하지 않습니다.</p>
+      <p style={{ margin: "0 0 14px" }}>· 수집 항목: 이메일·이름(계정), 이용자가 입력한 보유 종목·수량·평단가 등 <b style={{ color: th.text }}>포트폴리오 데이터</b>, 그리고 AI 분석을 위해 전송되는 뉴스 링크·투자 근거·스크린샷.<br />· 이용 목적: 로그인 인증·기기 간 동기화, AI 뉴스 판독·종목 분류·브리핑 제공.<br />· 보관: 클라우드 동기화 사용 시 Supabase에 저장되며, <b style={{ color: th.text }}>본인만 접근 가능</b>하도록 행 단위 보안(RLS)이 적용됩니다. 미사용 시 데이터는 이 기기에만 저장됩니다.<br />· AI 처리: 입력한 내용은 판독·분류를 위해 Google Gemini API로 전송됩니다. 실명·계좌번호 등 개인정보는 입력하지 마세요.<br />· 삭제: 로그아웃·회원 탈퇴 또는 데이터 초기화로 언제든 삭제할 수 있습니다.<br />· 제3자에게 판매·공유하지 않습니다.</p>
+      <p style={{ margin: "0 0 10px" }}><a href="/privacy" style={{ color: th.accentText, fontWeight: 600 }}>개인정보 처리방침 전문 보기 →</a></p>
       <p style={{ margin: 0, color: th.textFaint }}>문의: {CONFIG.feedbackEmail}</p>
     </div>
   );
@@ -2846,6 +2849,7 @@ function Footer({ th, user, onFeedback, onAccount, onLegal }) {
   const colTitle = { fontSize: 12, fontWeight: 700, color: th.textFaint, letterSpacing: ".4px", marginBottom: 14, textTransform: "uppercase" };
   const link = (label, onClick, key) => <button key={key || label} className="footlink" onClick={onClick} style={{ display: "block", background: "none", border: "none", padding: 0, marginBottom: 12, color: th.textDim, fontSize: 14, fontWeight: 500, cursor: "pointer", fontFamily: "inherit", textAlign: "left" }}>{label}</button>;
   const legalBtn = (label) => <button onClick={onLegal} style={{ background: "none", border: "none", padding: 0, color: th.textFaint, fontSize: 12, cursor: "pointer", fontFamily: "inherit" }} className="footlink">{label}</button>;
+  const legalLink = (label, href) => <a href={href} style={{ background: "none", border: "none", padding: 0, color: th.textFaint, fontSize: 12, cursor: "pointer", fontFamily: "inherit", textDecoration: "none" }} className="footlink">{label}</a>;
   return (
     <footer style={{ background: th.panel, borderTop: `1px solid ${th.border}` }}>
       <div className="footer-inner" style={{ maxWidth: 1200, margin: "0 auto", padding: "48px 24px 28px" }}>
@@ -2869,7 +2873,7 @@ function Footer({ th, user, onFeedback, onAccount, onLegal }) {
         </div>
         <div style={{ borderTop: `1px solid ${th.border}`, marginTop: 36, paddingTop: 20, display: "flex", flexWrap: "wrap", gap: "8px 14px", alignItems: "center", fontSize: 12, color: th.textFaint }}>
           <span>© {new Date().getFullYear()} 나만의 포트폴리오 히트맵</span>
-          <span style={{ opacity: .5 }}>·</span>{legalBtn("개인정보 처리방침")}<span style={{ opacity: .5 }}>·</span>{legalBtn("이용약관")}
+          <span style={{ opacity: .5 }}>·</span>{legalLink("개인정보 처리방침", "/privacy")}<span style={{ opacity: .5 }}>·</span>{legalBtn("이용약관")}
           <span style={{ opacity: .5 }}>·</span><span>투자 자문이 아니며 모든 책임은 이용자 본인에게 있습니다.</span>
         </div>
       </div>

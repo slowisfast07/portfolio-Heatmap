@@ -43,3 +43,17 @@ npm run preview      # 빌드 결과 미리보기
 - 주식: Yahoo Finance ← 자체 `/api/quote` 백엔드가 CORS 우회 프록시 역할
 
 저장: 브라우저 localStorage (포트폴리오 · 테마 · 설정)
+
+## 화면 경로
+- `/` — 🚨 악재 판독기 (기본 화면)
+- `/heatmap` (또는 `/?view=heatmap`) — 포트폴리오 히트맵
+- `/privacy` — 개인정보 처리방침 (`public/privacy.html`)
+
+## 서버 환경변수 (Vercel → Settings → Environment Variables)
+- `GEMINI_API_KEY` (필수) — Google AI Studio(Gemini Developer API, 무료 등급) 키.
+  `/api/judge`(악재 판독), `/api/classify`(테마·설명·배당 추정), `/api/parse`(스크린샷 불러오기),
+  `/api/brief`(뉴스 렌즈 브리핑)가 모두 이 키 하나를 씁니다. 없으면 해당 AI 기능만 조용히 꺼집니다.
+- `ALLOWED_ORIGINS`, `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, `RL_PER_IP_PER_DAY`, `RL_GLOBAL_PER_DAY` (선택) — `/api/brief` 레이트리밋·출처 허용
+- `FEEDBACK_FORMSPREE`, `FEEDBACK_DISCORD`, `FEEDBACK_WEBHOOK` (선택) — `/api/feedback` 수신처
+- `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY` (선택) — 로그인·클라우드 동기화 (`SUPABASE_SETUP.md`)
+- `VITE_POSTHOG_KEY`, `VITE_POSTHOG_HOST` (선택) — PostHog 분석

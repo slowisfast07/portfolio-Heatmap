@@ -38,15 +38,15 @@ function demoKey(h) {
 
 const gnews = (q) => isEN() ? `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=en-US&gl=US&ceid=US:en` : `https://news.google.com/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`;
 
-async function callClaude(body, signal) {
-  const r = await fetch("/api/claude", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
-  if (!r.ok) { const t = await r.text().catch(() => ""); throw new Error(r.status === 429 ? "limit" : t.includes("ANTHROPIC_API_KEY") ? "nokey" : "llm"); }
-  return r.json();
-}
-
-function parseJSON(data) {
-  const text = (data.content || []).filter((x) => x.type === "text").map((x) => x.text).join("").replace(/```json|```/g, "").trim();
-  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1));
+/* 뉴스 렌즈 브리핑: /api/brief (Google News RSS + Gemini). 종목·산 이유만 보내면 서버가 뉴스 3건을 골라 4색으로 분류해 돌려준다. */
+async function callBrief(body, signal) {
+  const r = await fetch("/api/brief", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.ok || !j.brief) {
+    const code = j.error === "nokey" ? "nokey" : r.status === 429 || j.error === "limit" ? "limit" : "llm";
+    throw new Error(code);
+  }
+  return j.brief;
 }
 
 export function demoBriefFor(h) {
@@ -69,30 +69,12 @@ export async function runBriefing(h) {
     };
   }
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 45000);
+  const timer = setTimeout(() => ctrl.abort(), 55000);
   try {
-    const data = await callClaude({
-      model: "claude-sonnet-4-6", max_tokens: 2000,
-      tools: [{ type: "web_search_20250305", name: "web_search" }],
-      messages: [{
-        role: "user",
-        content: `You are an AI investing coach for a LONG-TERM investor. Use web search. No buy/sell advice — frame everything as the investor's own checklist.
-Stock/company: "${h.name || h.ticker}" (ticker: ${h.ticker}).
-Investor's long-term thesis: "${(h.thesis || "").trim() || "(not provided — judge general long-term materiality)"}".
-
-Produce:
-A) news: the 3 most important items from the last 2 weeks for THIS long-term investor, each classified:
-   "noise"=short-term/irrelevant, "long_term_ok"=looks bad short-term but doesn't break (or helps) the thesis, "ambiguous"=mixed/watch, "risk"=threatens the long-term thesis.
-B) consensus_thesis + consensus_points: the rationale most investors in this stock share (2-3 bullets).
-C) sell_alerts: 2-3 concrete "if this kind of news appears, re-examine the position" signals derived from the user's thesis.
-D) watch_items: 2-3 specific milestones/metrics to keep watching, derived from the thesis.
-
-Return ONLY JSON (no markdown):
-{"consensus_thesis":"","consensus_points":[""],"news":[{"headline":"","source":"","url":"https://","impact":"noise|long_term_ok|ambiguous|risk","why":""}],"sell_alerts":[""],"watch_items":[""]}
-Exactly 3 news items with real URLs. Write all prose in Korean.`,
-      }],
+    const o = await callBrief({
+      ticker: h.ticker, name: h.name || h.ticker,
+      thesis: (h.thesis || "").trim(), lang: isEN() ? "en" : "ko",
     }, ctrl.signal);
-    const o = parseJSON(data);
     if (!o.news || !o.news.length) throw new Error("empty");
     return {
       ts: Date.now(), consensus: o.consensus_thesis, consensus_points: o.consensus_points || [],

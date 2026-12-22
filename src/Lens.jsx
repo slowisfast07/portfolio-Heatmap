@@ -353,7 +353,7 @@ export default function Lens() {
 
       <footer>
         {t.foot}<br />
-        <a href="/?view=heatmap">{t.heat}</a>
+        <a href="/heatmap">{t.heat}</a> · <a href="/privacy">{t.privacy}</a>
       </footer>
     </div>
   );

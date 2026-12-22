@@ -1,7 +1,11 @@
 // Vercel Serverless Function -> /api/classify
-// Uses Claude to classify a ticker into a short investment theme (Korean).
-// Requires env var ANTHROPIC_API_KEY. Without it, returns {theme:null} (app still works).
-// Usage: /api/classify?symbol=IREN&name=Iris%20Energy
+// Uses Google Gemini (Gemini Developer API) to classify a ticker into a short investment theme (Korean),
+// describe it in 1-3 sentences, or estimate its TTM dividend yield.
+// Requires env var GEMINI_API_KEY (the same key /api/judge already uses). Without it, the app still works
+// (returns null fields and falls back to curated tables in the UI).
+// Usage: /api/classify?symbol=IREN&name=Iris%20Energy   (mode=desc | div optional)
+
+const MODELS = ["gemini-flash-lite-latest", "gemini-2.5-flash-lite", "gemini-flash-latest", "gemini-2.5-flash"];
 
 const PROMPT = (symbol, name) =>
   `다음 종목을 투자 테마/섹터로 한 단어나 짧은 구로 분류해줘. 가능하면 구체적인 테마로.
@@ -22,30 +26,61 @@ const DIV_PROMPT = (symbol, name) =>
 - 정확한 최신 수치를 모르면, 알고 있는 최근 분기/연간 배당 데이터를 기반으로 가장 근접한 추정치를 제공해. 모르겠다고 답하지 말고 합리적인 추정 숫자를 줘.
 - 숫자 하나만 출력. 설명 금지.`;
 
+const emptyResult = (mode) => (mode === "desc" ? { text: null } : mode === "div" ? { yield: null } : { theme: null });
+
+/* Gemini generateContent — 경량 모델이 503(과부하)·429(한도)이면 다음 모델로 넘어간다. */
+async function geminiText(key, prompt, maxOutputTokens) {
+  const errs = [];
+  for (const model of MODELS) {
+    try {
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0, maxOutputTokens },
+        }),
+      });
+      if (!r.ok) { errs.push(`${model}:${r.status}`); continue; }
+      const j = await r.json();
+      const text = (j.candidates?.[0]?.content?.parts || [])
+        .filter((p) => !p.thought)
+        .map((p) => p.text || "")
+        .join("")
+        .trim();
+      if (text) return text;
+      errs.push(`${model}:empty`);
+    } catch (e) {
+      errs.push(`${model}:${e?.name || e}`);
+    }
+  }
+  throw new Error(errs.join(" | ") || "gemini_failed");
+}
+
 export default async function handler(req, res) {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Cache-Control", "s-maxage=604800");
   const symbol = (req.query.symbol || "").toString();
   const mode = (req.query.mode || "").toString();
   const name = (req.query.name || "").toString();
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!symbol || !key) return res.status(200).json(mode === "div" ? { yield: null } : { theme: null });
+  const key = process.env.GEMINI_API_KEY;
+  // 실패·키 없음 결과(null)는 엣지에 오래 캐시하지 않는다 — 키를 넣거나 Gemini가 회복하면 바로 다시 시도되도록.
+  if (!symbol || !key) { res.setHeader("Cache-Control", "no-store"); return res.status(200).json(emptyResult(mode)); }
   try {
-    const prompt = mode === "desc" ? DESC_PROMPT : mode === "div" ? DIV_PROMPT : PROMPT;
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: "claude-haiku-4-5-20251001", max_tokens: mode === "desc" ? 220 : 20, messages: [{ role: "user", content: prompt(symbol, name) }] }),
-    });
-    const j = await r.json();
-    const text = (j.content || []).filter((b) => b.type === "text").map((b) => b.text).join("").trim();
+    const prompt = mode === "desc" ? DESC_PROMPT(symbol, name) : mode === "div" ? DIV_PROMPT(symbol, name) : PROMPT(symbol, name);
+    // thinking을 쓰는 모델도 최종 답까지 나오도록 넉넉히 잡는다(비용은 무료 등급).
+    const maxOutputTokens = mode === "desc" ? 600 : mode === "div" ? 300 : 300;
+    const text = await geminiText(key, prompt, maxOutputTokens);
+    res.setHeader("Cache-Control", "s-maxage=604800");
     if (mode === "desc") return res.status(200).json({ text: text || null });
     if (mode === "div") {
       const n = parseFloat((text || "").replace(/[^0-9.]/g, ""));
       return res.status(200).json({ yield: Number.isFinite(n) ? n : null });
     }
-    return res.status(200).json({ theme: text || null });
+    // 테마는 한 단어/짧은 구여야 하므로 따옴표·마침표 같은 군더더기를 떼어 낸다.
+    const theme = (text || "").replace(/^["'`“”‘’\s]+|["'`“”‘’.。\s]+$/g, "");
+    return res.status(200).json({ theme: theme || null });
   } catch {
-    return res.status(200).json(mode === "div" ? { yield: null } : { theme: null });
+    res.setHeader("Cache-Control", "no-store");
+    return res.status(200).json(emptyResult(mode));
   }
 }
